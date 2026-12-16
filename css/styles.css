@@ -439,18 +439,6 @@ canvas#sceneCanvas {
   justify-content: space-between;
 }
 
-.picker-menu--down {
-  top: calc(100% + 6px);
-  bottom: auto;
-  width: 100%;
-  animation: pickerPopDown 0.14s ease-out;
-}
-
-@keyframes pickerPopDown {
-  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 .gallery-pickers {
   display: flex;
   flex-direction: column;
@@ -472,6 +460,19 @@ canvas#sceneCanvas {
   gap: 2px;
   z-index: 30;
   animation: pickerPop 0.14s ease-out;
+}
+
+.picker-menu--down {
+  top: calc(100% + 6px);
+  bottom: auto;
+  width: 100%;
+  z-index: 40;
+  animation: pickerPopDown 0.14s ease-out;
+}
+
+@keyframes pickerPopDown {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes pickerPop {
@@ -1104,6 +1105,26 @@ canvas#sceneCanvas {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.modal-card--guide {
+  max-height: none;
+  overflow: visible;
+  padding: 20px 22px;
+  gap: 12px;
+}
+
+.modal-card--guide .gesture-grid {
+  gap: 8px;
+}
+
+.modal-card--guide .gesture-item {
+  padding: 10px 12px;
+}
+
+.modal-card--guide .calibration-box {
+  padding: 10px 12px;
+  gap: 8px;
 }
 
 .modal-header {

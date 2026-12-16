@@ -134,13 +134,16 @@
 
         <!-- Onboarding / Calibration Overlay -->
         <div id="onboardingOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
-          <div class="modal-card">
+          <div class="modal-card modal-card--guide">
             <div class="modal-header">
-              <div class="modal-brand-mini">
-                <span class="shape-dot shape-dot--blue"></span>
-                <span class="shape-dot shape-dot--yellow"></span>
-                <span class="shape-dot shape-dot--mint"></span>
-                <span class="shape-dot shape-dot--coral"></span>
+              <div class="modal-header-row">
+                <div class="modal-brand-mini">
+                  <span class="shape-dot shape-dot--blue"></span>
+                  <span class="shape-dot shape-dot--yellow"></span>
+                  <span class="shape-dot shape-dot--mint"></span>
+                  <span class="shape-dot shape-dot--coral"></span>
+                </div>
+                <button type="button" id="onboardingDismissBtn" class="modal-close-btn" aria-label="Close guide">✕</button>
               </div>
               <h2 id="onboardingTitle">Welcome to PuzzleCam</h2>
               <p class="modal-subtitle">Frame a live photo with your hands, shatter it into an interlocking jigsaw, and build your photo strip.</p>
@@ -180,9 +183,6 @@
                 <span class="cal-pill" id="calStepRelease">3. Release</span>
               </div>
             </div>
-
-            <p class="modal-footnote">No webcam? Use mouse, touch, keyboard (1-9, Arrows, R to rotate, Enter to snap), or upload your own photo.</p>
-            <button type="button" id="onboardingDismissBtn" class="btn btn--primary btn--welcome">Start Creating</button>
           </div>
         </div>
 
