@@ -4,11 +4,90 @@ import {
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 import { videoEl, canvas, stageEl } from "./dom.js";
-import { LM, PINCH_THRESHOLD, FRAME_PADDING, LOAD_TIMEOUT_MS } from "./constants.js";
+import {
+  LM,
+  PINCH_START_RATIO,
+  PINCH_RELEASE_RATIO,
+  PINCH_CONFIRM_FRAMES,
+  FRAME_PADDING,
+  LOAD_TIMEOUT_MS,
+} from "./constants.js";
 
+// --- One Euro Filter for low-latency landmark smoothing ------------------
+class OneEuroFilter {
+  constructor(minCutoff = 1.6, beta = 0.04, dCutoff = 1.0) {
+    this.minCutoff = minCutoff;
+    this.beta = beta;
+    this.dCutoff = dCutoff;
+    this.xPrev = null;
+    this.dxPrev = 0;
+    this.tPrev = null;
+  }
+
+  alpha(cutoff, dt) {
+    const tau = 1.0 / (2 * Math.PI * cutoff);
+    return 1.0 / (1.0 + tau / dt);
+  }
+
+  filter(x, tSec) {
+    if (this.tPrev === null || this.xPrev === null) {
+      this.xPrev = x;
+      this.tPrev = tSec;
+      return x;
+    }
+    const dt = Math.max(1 / 120, Math.min(0.2, tSec - this.tPrev));
+    const dx = (x - this.xPrev) / dt;
+    const aD = this.alpha(this.dCutoff, dt);
+    const dxHat = aD * dx + (1 - aD) * this.dxPrev;
+    const cutoff = this.minCutoff + this.beta * Math.abs(dxHat);
+    const a = this.alpha(cutoff, dt);
+    const xHat = a * x + (1 - a) * this.xPrev;
+
+    this.xPrev = xHat;
+    this.dxPrev = dxHat;
+    this.tPrev = tSec;
+    return xHat;
+  }
+
+  reset() {
+    this.xPrev = null;
+    this.dxPrev = 0;
+    this.tPrev = null;
+  }
+}
+
+const handFilters = new Map();
+
+export function smoothHandLandmarks(handKey, landmarks, nowMs) {
+  if (!landmarks || landmarks.length === 0) return landmarks;
+  let filters = handFilters.get(handKey);
+  if (!filters || filters.length !== landmarks.length) {
+    filters = landmarks.map(() => ({
+      x: new OneEuroFilter(1.8, 0.05),
+      y: new OneEuroFilter(1.8, 0.05),
+    }));
+    handFilters.set(handKey, filters);
+  }
+  const tSec = nowMs / 1000;
+  return landmarks.map((pt, idx) => ({
+    x: filters[idx].x.filter(pt.x, tSec),
+    y: filters[idx].y.filter(pt.y, tSec),
+    z: pt.z ?? 0,
+  }));
+}
+
+export function resetHandFilters() {
+  handFilters.clear();
+  pinchStateByHand.clear();
+}
+
+// --- Canvas & Webcam lifecycle -------------------------------------------
 export function fitCanvasToWindow() {
+  if (!stageEl || !canvas) return;
   const vw = stageEl.clientWidth;
   const vh = stageEl.clientHeight;
+  if (!vw || !vh || !canvas.width || !canvas.height) return;
+
   const videoAspect = canvas.width / canvas.height;
   const containerAspect = vw / vh;
 
@@ -44,8 +123,8 @@ export async function initWebcam() {
     };
   });
 
-  canvas.width = videoEl.videoWidth;
-  canvas.height = videoEl.videoHeight;
+  canvas.width = videoEl.videoWidth || 1280;
+  canvas.height = videoEl.videoHeight || 720;
   fitCanvasToWindow();
 }
 
@@ -66,21 +145,16 @@ function withTimeout(promise, ms, timeoutMessage) {
 }
 
 export async function initHandLandmarker() {
-  let vision;
-  try {
-    vision = await withTimeout(
-      FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      ),
-      LOAD_TIMEOUT_MS,
-      "Timed out loading the MediaPipe runtime (WASM). Check your internet connection or whether cdn.jsdelivr.net is blocked."
-    );
-  } catch (err) {
-    throw err;
-  }
+  const vision = await withTimeout(
+    FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    ),
+    LOAD_TIMEOUT_MS,
+    "Timed out loading the MediaPipe runtime (WASM). Check your connection or cdn.jsdelivr.net."
+  );
 
   try {
-    const handLandmarker = await withTimeout(
+    return await withTimeout(
       HandLandmarker.createFromOptions(vision, {
         baseOptions: {
           modelAssetPath:
@@ -96,42 +170,76 @@ export async function initHandLandmarker() {
       LOAD_TIMEOUT_MS,
       "Timed out downloading the HandLandmarker model (~10MB) with GPU."
     );
-    return handLandmarker;
   } catch (gpuErr) {
     console.warn("[PuzzleCam] GPU delegate failed, retrying with CPU…", gpuErr);
   }
 
-  try {
-    const handLandmarker = await withTimeout(
-      HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-          delegate: "CPU",
-        },
-        runningMode: "video",
-        numHands: 2,
-        minHandDetectionConfidence: 0.6,
-        minHandPresenceConfidence: 0.6,
-        minTrackingConfidence: 0.6,
-      }),
-      LOAD_TIMEOUT_MS,
-      "Timed out downloading the HandLandmarker model (~10MB) with CPU too. Check your connection or whether storage.googleapis.com is blocked."
-    );
-    return handLandmarker;
-  } catch (cpuErr) {
-    throw cpuErr;
-  }
+  return await withTimeout(
+    HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+        delegate: "CPU",
+      },
+      runningMode: "video",
+      numHands: 2,
+      minHandDetectionConfidence: 0.6,
+      minHandPresenceConfidence: 0.6,
+      minTrackingConfidence: 0.6,
+    }),
+    LOAD_TIMEOUT_MS,
+    "Timed out downloading the HandLandmarker model (~10MB) with CPU too."
+  );
 }
 
+// --- Geometry & Gesture Recognition --------------------------------------
 export function dist2D(a, b) {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
-  return Math.sqrt(dx * dx + dy * dy);
+  return Math.hypot(dx, dy);
 }
 
-export function isPinching(landmarks) {
-  return dist2D(landmarks[LM.THUMB_TIP], landmarks[LM.INDEX_TIP]) < PINCH_THRESHOLD;
+export function getPalmSize(landmarks) {
+  const wrist = landmarks[LM.WRIST];
+  const middleMcp = landmarks[LM.MIDDLE_MCP];
+  return Math.max(0.04, dist2D(wrist, middleMcp));
+}
+
+const pinchStateByHand = new Map();
+
+export function isPinching(landmarks, handKey = "default") {
+  const palm = getPalmSize(landmarks);
+  const ratio = dist2D(landmarks[LM.THUMB_TIP], landmarks[LM.INDEX_TIP]) / palm;
+
+  let entry = pinchStateByHand.get(handKey);
+  if (!entry) {
+    entry = { active: false, frames: 0 };
+    pinchStateByHand.set(handKey, entry);
+  }
+
+  if (!entry.active) {
+    if (ratio < PINCH_START_RATIO) {
+      entry.frames++;
+      if (entry.frames >= PINCH_CONFIRM_FRAMES) {
+        entry.active = true;
+        entry.frames = 0;
+      }
+    } else {
+      entry.frames = 0;
+    }
+  } else {
+    if (ratio > PINCH_RELEASE_RATIO) {
+      entry.frames++;
+      if (entry.frames >= PINCH_CONFIRM_FRAMES) {
+        entry.active = false;
+        entry.frames = 0;
+      }
+    } else {
+      entry.frames = 0;
+    }
+  }
+
+  return entry.active;
 }
 
 export function isFist(landmarks) {
@@ -147,6 +255,16 @@ export function isFist(landmarks) {
     if (dist2D(landmarks[tipIdx], wrist) < dist2D(landmarks[mcpIdx], wrist)) curled++;
   }
   return curled >= 4;
+}
+
+export function isPeaceSign(landmarks) {
+  const wrist = landmarks[LM.WRIST];
+  const indexUp = dist2D(landmarks[LM.INDEX_TIP], wrist) > dist2D(landmarks[LM.INDEX_PIP], wrist) * 1.1;
+  const middleUp = dist2D(landmarks[LM.MIDDLE_TIP], wrist) > dist2D(landmarks[LM.MIDDLE_PIP], wrist) * 1.1;
+  const ringDown = dist2D(landmarks[LM.RING_TIP], wrist) < dist2D(landmarks[LM.RING_MCP], wrist) * 1.15;
+  const pinkyDown = dist2D(landmarks[LM.PINKY_TIP], wrist) < dist2D(landmarks[LM.PINKY_MCP], wrist) * 1.15;
+  const spread = dist2D(landmarks[LM.INDEX_TIP], landmarks[LM.MIDDLE_TIP]) > getPalmSize(landmarks) * 0.25;
+  return indexUp && middleUp && ringDown && pinkyDown && spread;
 }
 
 export function toPixel(landmarkNorm) {

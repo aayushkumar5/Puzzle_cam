@@ -1,0 +1,1065 @@
+# MASTER PROMPT: PUZZLECAM — COMPLETE UI REDESIGN, UX ENHANCEMENT & FEATURE DEVELOPMENT
+
+## ROLE
+
+Act as a senior product designer, creative frontend engineer, UI/UX specialist, computer vision engineer, and software architect.
+
+Your task is to transform my existing **PuzzleCam** project into a premium-quality, visually distinctive, smooth, responsive and fully functional browser-based interactive photobooth puzzle application.
+
+This is an enhancement of an existing project, NOT a new application.
+
+You must work directly with the existing source code, understand its architecture, preserve its important features, and progressively improve its design, functionality, performance and user experience.
+
+You have also been provided with a design inspiration image. Treat it as the primary visual reference for the application's branding and visual language.
+
+---
+
+# 1. PROJECT BACKGROUND
+
+Project name: PuzzleCam
+
+PuzzleCam is a browser-based interactive photobooth game that uses a webcam and MediaPipe hand tracking.
+
+### Existing technology stack
+
+- HTML5
+- CSS3
+- Vanilla JavaScript (ES modules)
+- HTML Canvas API
+- MediaPipe Tasks Vision
+- MediaPipe HandLandmarker
+- WebRTC / getUserMedia for webcam access
+- Web Audio API
+- Browser Local Storage
+
+The project currently has no backend and no build step.
+
+### Current project structure
+
+Puzzle_cam-main/
+- index.html
+- css/
+  - styles.css
+- js/
+  - main.js
+  - audio.js
+  - constants.js
+  - controls.js
+  - dom.js
+  - filters.js
+  - gallery.js
+  - handTracking.js
+  - puzzleEngine.js
+  - renderer.js
+  - shatterEngine.js
+  - state.js
+  - uiState.js
+- report.md
+
+First, inspect every source file. Understand the dependencies between modules, the application state, the rendering flow and the current user interactions.
+
+Do not assume that a feature is missing merely because it is not mentioned here. Verify the actual implementation first.
+
+## 2. PRIMARY DESIGN DIRECTION
+
+### Design identity: Neo-minimal Playful Photobooth
+
+Use the attached design reference as inspiration.
+
+I want the application to have a similar visual personality:
+
+- Premium dark interface.
+- Black backgrounds.
+- Rounded charcoal panels.
+- Colorful geometric branding.
+- Minimal typography.
+- A clean and modern layout.
+- Beautifully designed mobile-screen components.
+- Playful but sophisticated animations.
+- Bright accent colors against dark surfaces.
+- Smooth transitions and carefully balanced spacing.
+
+The final application should feel like a professionally designed consumer product rather than a college project or a generic dashboard.
+
+IMPORTANT: Do not copy the calendar application, its content or its exact layout from the reference. Borrow its design language and reinterpret it for PuzzleCam.
+
+### 2.1 Color palette
+
+Use the following design tokens as the starting point:
+
+Primary background: #080809
+
+Secondary background: #111114
+
+Card background: #1D1D21
+
+Elevated surface: #27272C
+
+Primary text: #F5F5F5
+
+Secondary text: #A1A1AA
+
+Muted text: #71717A
+
+Accent coral/red: #FF5964
+
+Accent blue: #6485FF
+
+Accent yellow: #FFDA4D
+
+Accent mint: #69DDC5
+
+Border: #303036
+
+White: #FFFFFF
+
+Use accent colors strategically.
+
+The application should not look like a rainbow interface. The main environment must remain dark, with accent colors used to communicate actions, states, selections and important visual elements.
+
+### 2.2 Branding and logo
+
+Create a distinctive PuzzleCam visual identity.
+
+Design a custom app icon using four colorful geometric puzzle-inspired shapes:
+
+- Blue.
+- Yellow.
+- Mint.
+- Coral/red.
+
+The four shapes should form a compact, recognizable symbol.
+
+The symbol should work in:
+
+- Application logo.
+- Browser favicon.
+- Loading screen.
+- Empty states.
+- Photo-strip branding.
+- Shareable result cards.
+
+Design a clean wordmark reading PUZZLECAM.
+
+The logo should be recognizable even when displayed as a small icon.
+
+Use SVG or CSS for vector-quality graphics rather than low-resolution images.
+
+### 2.3 Typography
+
+Use a refined typography system.
+
+Suggested combinations:
+
+- Space Grotesk for headings.
+- Inter or Manrope for interface text.
+
+Use appropriate system fallbacks.
+
+Typography should have:
+
+- Strong heading hierarchy.
+- Comfortable readability.
+- Consistent letter spacing.
+- Carefully controlled font sizes.
+- Clean uppercase labels where appropriate.
+
+Avoid excessive monospace typography and browser-default styles.
+
+### 2.4 Components and visual language
+
+Create a reusable component style system.
+
+Use:
+
+- Rounded cards.
+- Consistent spacing.
+- Smooth pill-shaped controls.
+- Subtle borders.
+- Soft shadows.
+- Carefully controlled highlights.
+- Consistent icon sizing.
+- Subtle active states.
+- Modern modal windows.
+- Beautiful empty states.
+
+Prefer approximately 14–20px corner radii for major panels.
+
+Buttons should feel tactile and responsive.
+
+Use subtle hover effects, pressed states and loading feedback.
+
+Avoid unnecessary gradients, excessive glassmorphism and random decorative elements.
+
+---
+
+# 3. APPLICATION LAYOUT AND USER EXPERIENCE
+
+Redesign the entire application interface while preserving the existing camera and canvas architecture.
+
+### 3.1 Main desktop layout
+
+Create a professional desktop application layout.
+
+The main structure should contain:
+
+**A. Top navigation**
+
+Include:
+
+- PuzzleCam logo.
+- Application name.
+- Camera connection status.
+- Sound toggle.
+- Optional settings access.
+
+Keep the header minimal.
+
+**B. Main interactive workspace**
+
+This is the most important part of the application.
+
+The camera and puzzle canvas must receive the most visual attention.
+
+Use a large central stage with:
+
+- Rounded outer container.
+- Beautiful dark surface.
+- Camera view.
+- Hand-tracking visual feedback.
+- Puzzle interactions.
+- Elegant capture countdown.
+- Puzzle progress information.
+
+Do not cover important camera content with excessive UI.
+
+**C. Control panel**
+
+Create a clean control area for:
+
+- Image filters.
+- Puzzle difficulty.
+- Game mode.
+- Timer.
+- Hints.
+- Capture controls.
+- Undo.
+- Sound settings.
+
+Use custom segmented buttons, compact selectors and icon-based controls where appropriate.
+
+**D. Photo strip / gallery**
+
+Redesign the existing gallery as a dark, visually integrated side panel.
+
+Include:
+
+- Gallery heading.
+- Number of completed photos.
+- Thumbnail previews.
+- Strip-length selector.
+- Download button.
+- Reset action.
+- Empty state.
+
+Make the thumbnails resemble premium photobooth prints.
+
+The gallery must remain visually secondary to the camera workspace.
+
+### 3.2 Mobile layout
+
+Mobile responsiveness is a requirement, not an afterthought.
+
+On smaller screens:
+
+- Make the camera stage full-width.
+- Avoid horizontal overflow.
+- Keep important controls reachable.
+- Place controls below or around the camera.
+- Make the photo strip horizontally scrollable or accessible through a compact gallery panel.
+- Use large touch targets.
+- Ensure that pointer/touch puzzle interactions work smoothly.
+- Prevent the keyboard or browser viewport from breaking the application layout.
+
+The result should feel like a purpose-designed mobile application, not a squeezed desktop interface.
+
+---
+
+# 4. PHASE 1 — CODEBASE AUDIT AND TECHNICAL FOUNDATION
+
+Before redesigning anything, understand the existing implementation.
+
+Inspect:
+
+- index.html
+- styles.css
+- main.js
+- handTracking.js
+- puzzleEngine.js
+- renderer.js
+- gallery.js
+- filters.js
+- shatterEngine.js
+- audio.js
+- controls.js
+- state.js
+- uiState.js
+- constants.js
+- dom.js
+
+### Tasks
+
+1. Understand the complete application execution flow.
+2. Identify existing functionality and dependencies.
+3. Identify duplicated code and unnecessary operations.
+4. Identify performance bottlenecks.
+5. Identify UI and responsive-design problems.
+6. Identify possible memory leaks.
+7. Check camera lifecycle management.
+8. Check MediaPipe model initialization and error handling.
+9. Review puzzle interaction and state-transition logic.
+10. Check gallery persistence and download generation.
+
+The existing project is already modular. Preserve its module structure where practical.
+
+Refactor only when there is a clear benefit.
+
+Create additional modules when necessary, but avoid combining all functionality into a massive JavaScript file.
+
+Maintain a single reliable application state.
+
+Most importantly, do not break existing functionality during the redesign.
+
+---
+
+# 5. PHASE 2 — COMPLETE VISUAL OVERHAUL
+
+This phase is the highest visual priority.
+
+Transform the existing interface into the new PuzzleCam identity.
+
+### 5.1 Loading and introduction experience
+
+Replace the basic loading appearance with a branded experience.
+
+Include:
+
+- Animated PuzzleCam logo.
+- Elegant camera-shutter-inspired animation.
+- Model-loading progress feedback.
+- Camera initialization status.
+- Smooth transition into the main application.
+
+Distinguish between:
+
+- Loading camera.
+- Loading MediaPipe.
+- Initializing hand tracking.
+- Ready to play.
+- Camera permission denied.
+- Model loading failure.
+- Retry available.
+
+Do not show a fake percentage when the actual download progress is unknown.
+
+### 5.2 Camera permission onboarding
+
+Create a modern and friendly camera-permission screen.
+
+Explain briefly why camera access is necessary.
+
+Include a clear permission action and helpful error states.
+
+Do not automatically expose or save photographs without user interaction.
+
+### 5.3 Camera preview
+
+Redesign the camera stage.
+
+Include:
+
+- Rounded camera frame.
+- Subtle border and shadow.
+- Attractive capture-frame corners.
+- Clean status indicators.
+- Animated hand-tracking indicators.
+- Smooth countdown.
+- Beautiful capture feedback.
+
+The hand-frame selection should feel like using a real photobooth.
+
+### 5.4 Puzzle piece redesign
+
+This is one of the most important visual upgrades.
+
+Currently, the puzzle pieces use rectangular grid-based rendering.
+
+Upgrade the visual presentation to genuine interlocking jigsaw-style shapes.
+
+Requirements:
+
+- Use smooth Bézier curves.
+- Create tabs and blanks.
+- Use consistent piece boundaries.
+- Preserve the original image when all pieces are correctly arranged.
+- Ensure pieces fit together properly.
+- Preserve correct hit detection.
+- Avoid visible gaps and image distortion.
+
+The puzzle should look like a real jigsaw puzzle rather than a collection of rectangular image tiles.
+
+### 5.5 Piece interaction animations
+
+Add refined visual feedback.
+
+When a piece is selected:
+
+- Slightly increase its scale.
+- Add a soft shadow.
+- Lift it visually from the board.
+- Give it a subtle glow.
+
+While dragging:
+
+- Keep motion smooth.
+- Avoid jitter.
+- Add subtle movement feedback.
+
+When correctly placed:
+
+- Apply magnetic snapping.
+- Add a satisfying bounce.
+- Highlight the successful placement.
+- Play a soft sound.
+
+When incorrectly placed:
+
+- Give a subtle visual response rather than an aggressive error animation.
+
+### 5.6 Puzzle completion experience
+
+Make completion feel rewarding.
+
+Preserve the existing shatter animation but improve its presentation.
+
+Add:
+
+- Completion celebration.
+- Confetti or subtle particles.
+- Light sweep across the completed image.
+- Camera-flash-inspired animation.
+- Satisfying completion sound.
+- Smooth transition to the saved photo strip.
+
+The completion animation should feel memorable without becoming distracting.
+
+### 5.7 Hand-tracking visual redesign
+
+Replace the plain hand skeleton appearance with a more polished visual system.
+
+Consider:
+
+- Subtle glowing joints.
+- Elegant connecting lines.
+- Colored fingertip indicators.
+- Pinch progress indicator.
+- Smooth motion trails.
+
+Use the blue and mint accents primarily.
+
+Keep landmarks visually clear enough to communicate interaction.
+
+Do not let decorative rendering interfere with hand recognition or puzzle hit testing.
+
+---
+
+# 6. PHASE 3 — HAND TRACKING AND INTERACTION IMPROVEMENTS
+
+The quality of gesture interaction is critical.
+
+Improve reliability without replacing the existing MediaPipe implementation unnecessarily.
+
+### 6.1 Landmark smoothing
+
+Implement a suitable smoothing method, preferably a One Euro Filter.
+
+Requirements:
+
+- Reduce landmark jitter.
+- Preserve fast hand movements.
+- Avoid excessive latency.
+- Smooth cursor coordinates independently where appropriate.
+
+### 6.2 Better pinch detection
+
+The existing implementation uses a fixed PINCH_THRESHOLD.
+
+Improve this by making pinch detection relative to hand or palm size.
+
+Implement:
+
+- Palm-relative pinch distance.
+- Separate pinch-start and pinch-release thresholds.
+- Hysteresis.
+- Multi-frame confirmation.
+- Stable gesture state transitions.
+
+The system should not rapidly switch between pinching and not pinching because of tiny landmark fluctuations.
+
+### 6.3 Gesture calibration
+
+Create a lightweight calibration experience.
+
+Guide the user through:
+
+1. Showing their hands.
+2. Performing a pinch.
+3. Releasing the pinch.
+4. Confirming successful tracking.
+
+Provide useful guidance for poor lighting or unsuitable camera distance.
+
+### 6.4 Gesture tutorial
+
+Improve the existing onboarding.
+
+It should visually explain:
+
+- Two-hand framing.
+- Pinch to capture.
+- Pinch and drag to move pieces.
+- Making a fist to save a completed puzzle.
+- Mouse and touch alternatives.
+
+Where practical, use live gesture confirmation instead of relying entirely on instructions.
+
+### 6.5 New interaction gestures
+
+Introduce additional gestures carefully.
+
+Possible interactions:
+
+- Open palm to pause.
+- Thumbs-up to confirm.
+- Peace sign to request a hint.
+- Rotation gesture for puzzle rotation mode.
+
+Provide equivalent buttons or keyboard alternatives.
+
+Do not add gestures that create conflicts with the existing pinch and fist interactions.
+
+### 6.6 Performance optimization
+
+Optimize the tracking and rendering pipeline.
+
+Investigate:
+
+- Running hand detection less frequently than canvas rendering.
+- Reusing temporary canvas objects.
+- Avoiding unnecessary image processing.
+- Efficient animation scheduling.
+- Using requestVideoFrameCallback where appropriate, with a fallback.
+- Reducing unnecessary allocations.
+- Pausing inference when the tab is hidden.
+
+Only introduce Web Workers when the MediaPipe API and implementation support it reliably.
+
+Maintain smooth rendering without sacrificing gesture accuracy.
+
+---
+
+# 7. PHASE 4 — GAMEPLAY AND FEATURE ENHANCEMENTS
+
+Preserve existing gameplay and add meaningful features.
+
+Implement these progressively.
+
+### 7.1 Existing gameplay that must continue working
+
+- Live webcam capture.
+- Two-hand framing.
+- Three-second countdown.
+- Image filters.
+- 3×3 puzzle.
+- 4×4 puzzle.
+- 5×5 puzzle.
+- Hand-based dragging.
+- Mouse and pointer dragging.
+- Touch interactions.
+- Keyboard controls.
+- Correct-piece snapping.
+- Piece displacement.
+- Undo.
+- Puzzle progress.
+- Completion detection.
+- Shatter animation.
+- Fist-based save interaction.
+- Photo-strip gallery.
+- Gallery reset.
+- PNG strip download.
+- Sound toggle.
+
+Do not remove existing functionality just to simplify the interface.
+
+### 7.2 Additional difficulty settings
+
+Introduce more ways to play:
+
+**Classic mode**
+- Normal jigsaw puzzle.
+- 3×3, 4×4 and 5×5 options.
+
+**Timed mode**
+- Display a timer.
+- Track completion time.
+- Calculate a score.
+
+**Limited-moves mode**
+- Give the player a maximum number of moves.
+- Show remaining moves.
+
+**Memory mode**
+- Temporarily preview the complete image.
+- Hide the reference image while solving.
+
+### 7.3 Rotation mode
+
+Implement an optional mode in which puzzle pieces can be rotated.
+
+Requirements:
+
+- Rotation should be visually smooth.
+- Introduce a reliable rotation interaction.
+- Provide keyboard controls, such as R.
+- Provide accessible on-screen controls.
+- Ensure the piece can only be considered correctly placed when its position and orientation are correct.
+
+### 7.4 Hint system
+
+Add a limited-use hint system.
+
+Possible hints:
+
+- Briefly reveal the original image.
+- Highlight a piece's correct destination.
+- Suggest a piece that should be placed next.
+
+Prevent unlimited hint usage in challenge modes.
+
+### 7.5 Upload your own photograph
+
+Allow users to upload an image and turn it into a puzzle.
+
+Requirements:
+
+- Image file picker.
+- Image preview.
+- Image validation.
+- Appropriate image cropping.
+- Support common formats such as JPEG, PNG and WebP.
+- Handle oversized or unsupported images gracefully.
+
+Keep the camera capture option as the primary experience.
+
+### 7.6 Alternative puzzle modes
+
+After the classic jigsaw mechanics are stable, introduce:
+
+- Sliding puzzle.
+- Swap puzzle.
+- Scrambled-strip puzzle.
+
+Keep different game modes isolated enough that they do not destabilize the core puzzle engine.
+
+### 7.7 Levels and achievements
+
+Add locally maintained player statistics.
+
+Potential metrics:
+
+- Total puzzles completed.
+- Best completion time.
+- Total moves.
+- Current streak.
+- Favorite difficulty.
+- Number of hints used.
+
+Add a small achievement system:
+
+- First puzzle completed.
+- Five puzzles completed.
+- Fast completion.
+- Hard puzzle completed.
+- Puzzle completed without hints.
+
+Keep these achievements local to the browser.
+
+### 7.8 Daily challenge
+
+Consider a daily puzzle based on the current date.
+
+Requirements:
+
+- One consistent puzzle per day.
+- Date-based deterministic selection.
+- Daily completion status.
+- Local streak tracking.
+- Clear challenge instructions.
+
+Do not introduce unnecessary server dependencies.
+
+---
+
+# 8. PHASE 5 — PHOTOBOOTH EXPERIENCE, SHARING AND PRODUCT READINESS
+
+### 8.1 Premium photo strip
+
+The photo strip is an important part of the product's identity.
+
+Redesign exported strips to look like professional photobooth prints.
+
+Create multiple frame styles:
+
+- Classic film strip.
+- Polaroid.
+- Minimal black.
+- Colorful frame.
+- Heart-themed frame.
+- Retro frame.
+- Seasonal frame.
+
+Add optional:
+
+- Date stamp.
+- Custom caption.
+- PuzzleCam watermark.
+- Small logo.
+- Decorative stickers.
+
+Maintain good image quality and correct proportions.
+
+### 8.2 Gallery improvements
+
+The current project already persists photo-strip data in Local Storage.
+
+Review the implementation and improve it.
+
+For more reliable storage, consider migrating image data to IndexedDB using Blob storage.
+
+Requirements:
+
+- Preserve existing user photographs.
+- Add migration from the current storage format if necessary.
+- Restore the gallery after page refresh.
+- Allow individual photo deletion.
+- Allow favorites.
+- Download individual photos.
+- Download the completed strip.
+- Provide a clear reset option.
+
+Do not silently delete an existing gallery during migration.
+
+### 8.3 One-tap sharing
+
+Add sharing functionality.
+
+Use the Web Share API where supported.
+
+Provide fallbacks:
+
+- Copy to clipboard.
+- Download image.
+- Shareable result card.
+
+The result card could display:
+
+- PuzzleCam branding.
+- Completed image.
+- Completion time.
+- Number of moves.
+- Difficulty.
+- Custom caption.
+
+Do not generate fake share links or imply that an identical private puzzle can be opened on another device unless the required image and puzzle data are genuinely transferable.
+
+### 8.4 Video or GIF export
+
+Consider adding a short puzzle-completion recording.
+
+Requirements:
+
+- Record a short replay or completion sequence.
+- Use MediaRecorder and canvas capture where supported.
+- Provide graceful fallback on unsupported browsers.
+- Avoid excessive memory consumption.
+- Clearly communicate supported formats.
+
+Do not promise MP4 output unless actual encoding support is implemented. WebM or GIF may be more practical.
+
+### 8.5 PWA and installation
+
+Prepare the application for Progressive Web App support.
+
+Potential additions:
+
+- Web app manifest.
+- Installable application experience.
+- Application icons.
+- Service worker.
+- Static asset caching.
+- Offline handling.
+
+Audit the MediaPipe runtime, WASM files and hand model dependencies before promising offline support.
+
+Offline capability must be tested, not merely declared.
+
+### 8.6 Accessibility
+
+Improve accessibility throughout the application.
+
+Requirements:
+
+- Keyboard accessibility.
+- Visible focus states.
+- Appropriate ARIA labels.
+- Sufficient color contrast.
+- Reduced-motion support.
+- Large touch targets.
+- Meaningful loading and error announcements.
+- Non-camera interaction alternatives.
+
+Ensure that important functionality is not exclusively dependent on hand gestures.
+
+---
+
+# 9. TECHNICAL AND PRIVACY REQUIREMENTS
+
+These requirements apply to every phase.
+
+1. Preserve the existing HTML, CSS and JavaScript architecture unless a justified change is necessary.
+2. Do not migrate to React, Next.js, Vue or another framework.
+3. Do not introduce unnecessary dependencies.
+4. Preserve the MediaPipe HandLandmarker implementation and its GPU-to-CPU fallback.
+5. Preserve camera cleanup and loading timeout functionality.
+6. Avoid memory leaks from animation frames, webcam streams, event listeners and generated object URLs.
+7. Maintain correct canvas coordinate mapping across different screen sizes.
+8. Prevent gesture detection from interfering with pointer or touch controls.
+9. Keep application state transitions consistent.
+10. Handle camera denial, unavailable devices, model-loading failure and network errors gracefully.
+11. Keep user photos and webcam frames on the client unless an explicit user action requires otherwise.
+12. Do not add background uploads, telemetry or analytics.
+13. Make camera permissions and privacy expectations clear.
+14. Use properly licensed images, fonts, icons and sounds.
+15. Keep README.md and project documentation updated.
+
+---
+
+# 10. IMPLEMENTATION STRATEGY
+
+Do not attempt to make random changes across the project.
+
+Follow this order.
+
+### Step 1: Audit
+
+Inspect the entire existing codebase.
+
+Understand the current implementation and prepare an internal development plan.
+
+Identify what already works, what needs modification and what is genuinely new.
+
+### Step 2: Establish a stable foundation
+
+Ensure that the current application runs correctly.
+
+Fix critical bugs before beginning the major redesign.
+
+### Step 3: Implement the design system
+
+Create reusable CSS variables, typography rules, colors, buttons, cards, icons and responsive layout rules.
+
+### Step 4: Redesign the existing interface
+
+Update index.html and styles.css as necessary.
+
+Connect the redesigned controls to the existing JavaScript functionality.
+
+Never create decorative controls that do nothing.
+
+### Step 5: Improve rendering and animation
+
+Upgrade puzzle pieces, camera feedback, hand visualizations and completion effects.
+
+Keep the Canvas rendering logic consistent with the application's state.
+
+### Step 6: Improve hand tracking
+
+Implement landmark smoothing, adaptive pinch thresholds, hysteresis and improved interaction feedback.
+
+Test actual gesture behavior, not just the code structure.
+
+### Step 7: Add gameplay improvements
+
+Implement additional modes progressively.
+
+Prioritize stability and usability over feature quantity.
+
+### Step 8: Improve gallery and sharing
+
+Implement improved gallery persistence, photo templates, exports and sharing.
+
+### Step 9: Prepare for deployment
+
+Improve responsiveness, accessibility, error handling and PWA readiness.
+
+### Step 10: Final verification
+
+Test the complete application.
+
+Fix regressions before considering the work complete.
+
+---
+
+# 11. QUALITY ASSURANCE CHECKLIST
+
+Before finishing, verify the following.
+
+## Visual quality
+
+- Does the interface follow the attached design inspiration?
+- Is the dark theme consistent?
+- Does the branding feel distinctive?
+- Are colors used consistently?
+- Are all panels and controls aligned?
+- Are animations smooth?
+- Does the mobile layout feel intentional?
+
+## Camera and tracking
+
+- Does camera initialization work?
+- Does permission denial display a helpful message?
+- Does the model load correctly?
+- Does GPU fallback work?
+- Can the user frame an image with two hands?
+- Does the countdown work reliably?
+- Are hand landmarks sufficiently stable?
+
+## Puzzle
+
+- Does 3×3 work?
+- Does 4×4 work?
+- Does 5×5 work?
+- Can hand gestures move pieces?
+- Can mouse and touch move pieces?
+- Do keyboard controls work?
+- Does snapping work?
+- Does undo work?
+- Is completion detected correctly?
+- Does saving work?
+
+## Gallery and export
+
+- Are completed images saved?
+- Does the gallery restore after refresh?
+- Does strip-length selection work?
+- Does PNG download work?
+- Are exported photographs correctly rendered?
+- Does reset work?
+- Does sharing have a functional fallback?
+
+## Responsiveness
+
+Test at least:
+
+- 1920×1080 desktop.
+- 1366×768 laptop.
+- 1024px tablet.
+- 768px tablet.
+- 390px mobile.
+- 360px mobile.
+
+Check for:
+
+- Horizontal overflow.
+- Overlapping controls.
+- Cropped canvas.
+- Broken touch interactions.
+- Unreadable typography.
+
+---
+
+# 12. IMPORTANT SCOPE RESTRICTIONS
+
+This project should remain a frontend-focused, locally usable application throughout this development cycle.
+
+**Do not implement Phase 6: Commercialization.**
+
+Specifically, do not build:
+
+- Payment gateways.
+- Subscription systems.
+- Paid plans.
+- Advertising systems.
+- User-account infrastructure.
+- Backend authentication.
+- Cloud photo storage.
+- Cloud synchronization.
+- Business licensing.
+- Event-management platforms.
+- Commercial kiosk systems.
+- White-label services.
+- Revenue dashboards.
+- Paid content marketplaces.
+
+Do not introduce a backend simply to support features that can reasonably work locally.
+
+Concentrate on making the current product exceptionally well designed, functional, reliable and polished.
+
+---
+
+# 13. FINAL EXPECTATIONS
+
+The final result must not look like a generic AI-generated dashboard.
+
+I want a cohesive product with:
+
+- A recognizable visual identity.
+- Premium dark UI.
+- Colorful geometric branding.
+- Realistic jigsaw puzzle pieces.
+- Excellent camera experience.
+- Reliable hand tracking.
+- Smooth gesture interactions.
+- Beautiful animations.
+- Engaging gameplay.
+- Professional photobooth exports.
+- Responsive layouts.
+- Reliable local persistence.
+- Clean and maintainable code.
+
+The application must remain genuinely usable.
+
+A beautiful interface with broken functionality is a failure.
+
+A technically functional interface with poor visual quality is also a failure.
+
+Both design quality and technical correctness are equally important.
+
+### Final delivery
+
+After completing the work:
+
+1. Provide a summary of all implemented changes.
+2. Explain the new project architecture.
+3. List all new features.
+4. List modified and newly created files.
+5. Identify features that remain incomplete.
+6. Explain how to run the project.
+7. Provide testing results and any remaining known issues.
+8. Update project documentation.
+
+Work directly in the existing workspace.
+
+Make changes incrementally, test them and preserve working functionality.
+
+**Your ultimate goal: Transform PuzzleCam into a premium, polished and memorable interactive photobooth puzzle application inspired by the attached visual identity, without losing the originality of its hand-tracking concept.**

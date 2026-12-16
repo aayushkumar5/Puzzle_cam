@@ -1,113 +1,341 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Puzzle Cam — Gesture Capture</title>
-<link rel="stylesheet" href="css/styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080809" />
+  <meta name="description" content="PuzzleCam — Neo-minimal interactive photobooth puzzle with MediaPipe hand-tracking and interlocking jigsaw pieces." />
+  <title>PuzzleCam — Interactive Photobooth Puzzle</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
 
 <div id="app">
-
-  <div id="stage">
-    <video id="webcam" playsinline autoplay muted></video>
-    <canvas id="sceneCanvas" tabindex="0" aria-label="puzzle board"></canvas>
-
-    <div class="hud-top">
-      <div class="brand">PUZZLE·CAM <small>hand-frame capture</small></div>
-      <div class="status-pill">
-        <span id="statusDot" class="status-dot"></span>
-        <span id="statusText" role="status" aria-live="polite">starting camera…</span>
+  <!-- Top Navigation -->
+  <header class="top-nav">
+    <div class="nav-brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="32" height="32">
+          <rect width="64" height="64" rx="16" fill="#1D1D21" stroke="#303036" stroke-width="2"/>
+          <path d="M13 15 C13 13.3 14.3 12 16 12 L20.5 12 C21.3 14.5 24.7 14.5 25.5 12 L28 12 C29.7 12 31 13.3 31 15 L31 27 C31 28.7 29.7 30 28 30 L16 30 C14.3 30 13 28.7 13 27 Z" fill="#6485FF"/>
+          <polygon points="43,11 52,16 52,26 43,31 34,26 34,16" fill="#FFDA4D"/>
+          <rect x="13" y="34" width="18" height="18" rx="5" fill="#69DDC5"/>
+          <path d="M34 52 L34 43 C34 38 38 34 43 34 C48 34 52 38 52 43 L52 52 Z" fill="#FF5964"/>
+        </svg>
       </div>
-      <button type="button" id="soundToggleBtn" class="sound-toggle-btn" aria-pressed="true" title="mute sounds">
+      <div class="brand-text">
+        <span class="brand-wordmark">PUZZLECAM</span>
+        <span class="brand-tag">Photobooth Studio</span>
+      </div>
+    </div>
+
+    <div class="nav-center">
+      <div class="status-pill" id="statusPill">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText" role="status" aria-live="polite">initializing…</span>
+      </div>
+    </div>
+
+    <div class="nav-actions">
+      <button type="button" id="dailyBtn" class="nav-btn nav-btn--accent" title="Daily Challenge">
+        <span class="shape-dot shape-dot--yellow"></span>
+        <span class="nav-btn-label">Daily</span>
+      </button>
+      <button type="button" id="statsBtn" class="nav-btn" title="Stats & Achievements">
+        <span class="shape-dot shape-dot--mint"></span>
+        <span class="nav-btn-label">Stats</span>
+      </button>
+      <button type="button" id="calibrateBtn" class="nav-btn" title="Gesture Calibration & Guide">
+        <span class="shape-dot shape-dot--blue"></span>
+        <span class="nav-btn-label">Guide</span>
+      </button>
+      <button type="button" id="soundToggleBtn" class="nav-icon-btn" aria-pressed="true" title="Mute sounds" aria-label="Toggle sound">
         🔊
       </button>
     </div>
+  </header>
 
-    <div class="hud-controls">
-      <div class="hud-control">
-        <label for="filterSelect">filter</label>
-        <select id="filterSelect">
-          <option value="bw" selected>black &amp; white</option>
-          <option value="sepia">sepia</option>
-          <option value="vintage">vintage</option>
-          <option value="color">color</option>
-        </select>
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <div class="stage-column">
+      <div id="stage">
+        <video id="webcam" playsinline autoplay muted></video>
+        <canvas id="sceneCanvas" tabindex="0" aria-label="Interactive puzzle and camera board"></canvas>
+
+        <!-- Floating HUD over Stage -->
+        <div class="stage-hud-top">
+          <div id="progressBadge" class="progress-badge" aria-live="polite">
+            <span id="progressText">0 / 9 pieces</span>
+          </div>
+          <div id="modeBadge" class="mode-badge hidden">
+            <span id="modeBadgeText">Classic</span>
+          </div>
+        </div>
+
+        <!-- Subtle Gesture Legend inside Stage Bottom -->
+        <div class="stage-hud-bottom" id="gestureLegend">
+          <span class="legend-chip"><i class="dot dot--blue"></i>2-Hand Pinch: Frame</span>
+          <span class="legend-chip"><i class="dot dot--mint"></i>1-Hand Pinch: Drag</span>
+          <span class="legend-chip"><i class="dot dot--yellow"></i>Peace: Hint</span>
+          <span class="legend-chip"><i class="dot dot--coral"></i>Fist: Save / Reset</span>
+        </div>
+
+        <!-- Loading / Permission Overlay -->
+        <div id="loadingOverlay" role="dialog" aria-modal="true" aria-labelledby="loaderTitle">
+          <div class="loader-card">
+            <div class="loader-logo" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="56" height="56" class="loader-svg">
+                <rect width="64" height="64" rx="16" fill="#1D1D21" stroke="#303036" stroke-width="2"/>
+                <path class="shape-tl" d="M13 15 C13 13.3 14.3 12 16 12 L20.5 12 C21.3 14.5 24.7 14.5 25.5 12 L28 12 C29.7 12 31 13.3 31 15 L31 27 C31 28.7 29.7 30 28 30 L16 30 C14.3 30 13 28.7 13 27 Z" fill="#6485FF"/>
+                <polygon class="shape-tr" points="43,11 52,16 52,26 43,31 34,26 34,16" fill="#FFDA4D"/>
+                <rect class="shape-bl" x="13" y="34" width="18" height="18" rx="5" fill="#69DDC5"/>
+                <path class="shape-br" d="M34 52 L34 43 C34 38 38 34 43 34 C48 34 52 38 52 43 L52 52 Z" fill="#FF5964"/>
+              </svg>
+            </div>
+            <h2 id="loaderTitle" class="loader-title">Starting PuzzleCam</h2>
+            <p class="loader-text" id="loaderText" role="status" aria-live="polite">Requesting camera &amp; loading hand tracking…</p>
+            <div class="loader-steps">
+              <span class="loader-step" id="stepCamera">Camera</span>
+              <span class="loader-step" id="stepModel">Hand Model</span>
+              <span class="loader-step" id="stepReady">Ready</span>
+            </div>
+            <div class="loader-bar" id="loaderBar"></div>
+            <p class="loader-privacy">100% private — your camera frames never leave your device.</p>
+            <div class="loader-actions">
+              <button type="button" id="loaderRetry" class="btn btn--primary hidden">Retry Camera</button>
+              <button type="button" id="loaderUploadFallback" class="btn btn--secondary hidden">Play with Uploaded Photo</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="errorBanner" role="alert"></div>
+
+        <!-- Onboarding / Calibration Overlay -->
+        <div id="onboardingOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle">
+          <div class="modal-card">
+            <div class="modal-header">
+              <div class="modal-brand-mini">
+                <span class="shape-dot shape-dot--blue"></span>
+                <span class="shape-dot shape-dot--yellow"></span>
+                <span class="shape-dot shape-dot--mint"></span>
+                <span class="shape-dot shape-dot--coral"></span>
+              </div>
+              <h2 id="onboardingTitle">Welcome to PuzzleCam</h2>
+              <p class="modal-subtitle">Frame a live photo with your hands, shatter it into an interlocking jigsaw, and build your photo strip.</p>
+            </div>
+
+            <div class="gesture-grid">
+              <div class="gesture-item">
+                <span class="gesture-badge gesture-badge--blue">Frame</span>
+                <strong>Two-Hand Pinch</strong>
+                <p>Pinch with both hands to frame your shot and trigger the 3s countdown.</p>
+              </div>
+              <div class="gesture-item">
+                <span class="gesture-badge gesture-badge--mint">Solve</span>
+                <strong>Pinch &amp; Drag</strong>
+                <p>Pinch any puzzle piece to pick it up and snap it into place.</p>
+              </div>
+              <div class="gesture-item">
+                <span class="gesture-badge gesture-badge--yellow">Hint</span>
+                <strong>Peace Sign</strong>
+                <p>Show a ✌️ peace sign (or click Hint) to peek at the photo or highlight a target.</p>
+              </div>
+              <div class="gesture-item">
+                <span class="gesture-badge gesture-badge--coral">Save</span>
+                <strong>Hold a Fist</strong>
+                <p>Make a fist when solved to celebrate, shatter, and save to your strip.</p>
+              </div>
+            </div>
+
+            <div class="calibration-box" id="calibrationBox">
+              <div class="calibration-header">
+                <span>Live Gesture Check</span>
+                <span class="calibration-status" id="calibrationStatus">Optional — test your hand tracking</span>
+              </div>
+              <div class="calibration-steps">
+                <span class="cal-pill" id="calStepHand">1. Show Hand</span>
+                <span class="cal-pill" id="calStepPinch">2. Pinch</span>
+                <span class="cal-pill" id="calStepRelease">3. Release</span>
+              </div>
+            </div>
+
+            <p class="modal-footnote">No webcam? Use mouse, touch, keyboard (1-9, Arrows, R to rotate, Enter to snap), or upload your own photo.</p>
+            <button type="button" id="onboardingDismissBtn" class="btn btn--primary btn--full">Start Creating</button>
+          </div>
+        </div>
+
+        <!-- Stats & Achievements Modal -->
+        <div id="statsOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+          <div class="modal-card">
+            <div class="modal-header-row">
+              <h2 id="statsTitle">Player Stats &amp; Achievements</h2>
+              <button type="button" id="statsCloseBtn" class="modal-close-btn" aria-label="Close stats">✕</button>
+            </div>
+            <div class="stats-grid" id="statsGrid"></div>
+            <h3 class="section-label">Achievements</h3>
+            <div class="achievements-list" id="achievementsList"></div>
+          </div>
+        </div>
+
+        <!-- Share / Result Card Modal -->
+        <div id="shareOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+          <div class="modal-card">
+            <div class="modal-header-row">
+              <h2 id="shareTitle">Shareable Result Card</h2>
+              <button type="button" id="shareCloseBtn" class="modal-close-btn" aria-label="Close share modal">✕</button>
+            </div>
+            <div class="share-preview-wrap">
+              <canvas id="shareCardCanvas"></canvas>
+            </div>
+            <div class="share-actions">
+              <button type="button" id="shareNativeBtn" class="btn btn--primary">Share</button>
+              <button type="button" id="shareCopyBtn" class="btn btn--secondary">Copy Image</button>
+              <button type="button" id="shareDownloadBtn" class="btn btn--secondary">Download PNG</button>
+            </div>
+            <p class="modal-footnote" id="shareFeedback"></p>
+          </div>
+        </div>
       </div>
-      <div class="hud-control">
-        <label for="difficultySelect">difficulty</label>
-        <select id="difficultySelect">
-          <option value="3" selected>3×3 (easy)</option>
-          <option value="4">4×4 (medium)</option>
-          <option value="5">5×5 (hard)</option>
-        </select>
+
+      <!-- Control Panel Dock -->
+      <section class="control-dock" aria-label="Puzzle and camera controls">
+        <div class="control-group">
+          <span class="control-label">Filter</span>
+          <div class="segmented" id="filterPills" role="group" aria-label="Image filter">
+            <button type="button" class="seg-btn active" data-value="bw">B&amp;W</button>
+            <button type="button" class="seg-btn" data-value="sepia">Sepia</button>
+            <button type="button" class="seg-btn" data-value="vintage">Vintage</button>
+            <button type="button" class="seg-btn" data-value="color">Color</button>
+          </div>
+          <select id="filterSelect" class="sr-only" aria-hidden="true" tabindex="-1">
+            <option value="bw" selected>black &amp; white</option>
+            <option value="sepia">sepia</option>
+            <option value="vintage">vintage</option>
+            <option value="color">color</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Grid</span>
+          <div class="segmented" id="difficultyPills" role="group" aria-label="Puzzle grid size">
+            <button type="button" class="seg-btn active" data-value="3">3×3</button>
+            <button type="button" class="seg-btn" data-value="4">4×4</button>
+            <button type="button" class="seg-btn" data-value="5">5×5</button>
+          </div>
+          <select id="difficultySelect" class="sr-only" aria-hidden="true" tabindex="-1">
+            <option value="3" selected>3×3 (easy)</option>
+            <option value="4">4×4 (medium)</option>
+            <option value="5">5×5 (hard)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label" for="gameModeSelect">Mode</label>
+          <select id="gameModeSelect" class="pill-select">
+            <option value="classic" selected>Classic Jigsaw</option>
+            <option value="timed">Timed Challenge</option>
+            <option value="moves">Limited Moves</option>
+            <option value="memory">Memory Mode</option>
+            <option value="rotation">Rotation Jigsaw</option>
+            <option value="sliding">Sliding Puzzle</option>
+            <option value="swap">Swap Tiles</option>
+          </select>
+        </div>
+
+        <div class="control-actions">
+          <button type="button" id="captureBtn" class="btn btn--primary" title="Capture photo (Space)">
+            <span>📸</span> Capture
+          </button>
+          <label class="btn btn--secondary upload-btn" title="Upload your own photo">
+            <span>🖼️</span> Upload
+            <input type="file" id="photoUploadInput" accept="image/jpeg,image/png,image/webp" hidden />
+          </label>
+          <button type="button" id="hintBtn" class="btn btn--ghost" disabled title="Use a hint (H)">
+            💡 Hint <span id="hintCountBadge" class="mini-badge">3</span>
+          </button>
+          <button type="button" id="rotateBtn" class="btn btn--ghost hidden" disabled title="Rotate selected piece (R)">
+            ↻ Rotate
+          </button>
+          <button type="button" id="undoBtn" class="btn btn--ghost" disabled title="Undo last move (Ctrl+Z)">
+            ↺ Undo
+          </button>
+          <button type="button" id="saveSolvedBtn" class="btn btn--mint hidden" title="Save completed puzzle to strip">
+            ✓ Save
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Photo Strip Gallery Sidebar -->
+    <aside id="gallery" aria-label="Photo strip gallery">
+      <div class="gallery-head">
+        <div>
+          <span class="gallery-title">Photo Strip</span>
+          <span class="gallery-subtitle">Photobooth Prints</span>
+        </div>
+        <span class="gallery-count" id="galleryCount">0 / 3</span>
       </div>
-    </div>
 
-    <div class="hud-fallback-actions">
-      <button type="button" id="captureBtn" class="fallback-btn" title="capture without gestures">📸 capture</button>
-      <button type="button" id="undoBtn" class="fallback-btn" disabled title="undo last piece move">↺ undo</button>
-    </div>
-
-    <div id="progressBadge" class="progress-badge">
-      <span id="progressText">0 / 9 pieces placed</span>
-    </div>
-
-    <div id="loadingOverlay">
-      <div class="loader-text" id="loaderText">loading HandLandmarker model…</div>
-      <div class="loader-bar"></div>
-      <button type="button" id="loaderRetry" class="loader-retry hidden">retry</button>
-    </div>
-
-    <div id="errorBanner"></div>
-
-    <div id="onboardingOverlay" class="onboarding-overlay hidden">
-      <div class="onboarding-card">
-        <h2>Welcome to PuzzleCam</h2>
-        <ul>
-          <li><strong>Pinch with both hands</strong> to frame and capture a photo — or use the 📸 capture button.</li>
-          <li><strong>Pinch a puzzle piece</strong> with one hand to drag it into place.</li>
-          <li><strong>Make a fist</strong> and hold it to save a completed puzzle, or to reset.</li>
-          <li>No hands available? Click and drag pieces with your mouse, or select a piece with number keys and move it with arrow keys.</li>
-        </ul>
-        <button type="button" id="onboardingDismissBtn" class="onboarding-dismiss-btn">got it</button>
+      <div class="gallery-options">
+        <div class="option-row">
+          <label for="stripLengthSelect">Length</label>
+          <select id="stripLengthSelect" class="pill-select pill-select--sm">
+            <option value="1">1 photo</option>
+            <option value="3" selected>3 photos</option>
+            <option value="4">4 photos</option>
+            <option value="6">6 photos</option>
+          </select>
+        </div>
+        <div class="option-row">
+          <label for="stripFrameSelect">Frame</label>
+          <select id="stripFrameSelect" class="pill-select pill-select--sm">
+            <option value="minimal-black" selected>Minimal Black</option>
+            <option value="classic-film">Classic Film</option>
+            <option value="polaroid">Polaroid</option>
+            <option value="colorful">Colorful</option>
+            <option value="retro">Retro Cream</option>
+          </select>
+        </div>
+        <div class="option-row option-row--stack">
+          <input type="text" id="stripCaptionInput" class="caption-input" maxlength="36" placeholder="Add strip caption…" aria-label="Strip caption" />
+        </div>
       </div>
-    </div>
-  </div>
 
-  <aside id="gallery">
-    <div class="gallery-head">
-      <span class="gallery-title">Strip</span>
-      <span class="gallery-count" id="galleryCount">0 / 3</span>
-    </div>
-
-    <div class="strip-length-control">
-      <label for="stripLengthSelect">strip length</label>
-      <select id="stripLengthSelect">
-        <option value="1">1 photo</option>
-        <option value="3" selected>3 photos</option>
-        <option value="4">4 photos</option>
-        <option value="6">6 photos</option>
-      </select>
-    </div>
-
-    <div class="strip-complete-msg" id="stripCompleteMsg">
-      strip complete — download or reset to continue
-    </div>
-
-    <div id="galleryStrip" class="gallery-strip">
-      <div class="gallery-empty" id="galleryEmpty">
-        Completed puzzles<br/>will appear here.
+      <div class="strip-complete-msg" id="stripCompleteMsg">
+        Strip complete — download, share, or reset to continue
       </div>
-    </div>
 
-    <div class="gallery-actions">
-      <button type="button" id="downloadStripBtn" class="gallery-action-btn" disabled>download strip</button>
-      <button type="button" id="resetAllBtn" class="gallery-action-btn gallery-action-btn--danger">reset all</button>
-    </div>
-  </aside>
+      <div id="galleryStrip" class="gallery-strip">
+        <div class="gallery-empty" id="galleryEmpty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="36" height="36">
+              <path d="M13 15 C13 13.3 14.3 12 16 12 L28 12 C29.7 12 31 13.3 31 15 L31 27 C31 28.7 29.7 30 28 30 L16 30 C14.3 30 13 28.7 13 27 Z" fill="#6485FF" opacity="0.7"/>
+              <polygon points="43,11 52,16 52,26 43,31 34,26 34,16" fill="#FFDA4D" opacity="0.7"/>
+              <rect x="13" y="34" width="18" height="18" rx="5" fill="#69DDC5" opacity="0.7"/>
+              <path d="M34 52 L34 43 C34 38 38 34 43 34 C48 34 52 38 52 43 L52 52 Z" fill="#FF5964" opacity="0.7"/>
+            </svg>
+          </div>
+          <p>Completed puzzles<br/>will print here.</p>
+        </div>
+      </div>
 
+      <div class="gallery-actions">
+        <div class="gallery-actions-row">
+          <button type="button" id="downloadStripBtn" class="btn btn--primary btn--sm" disabled>Download PNG</button>
+          <button type="button" id="shareStripBtn" class="btn btn--secondary btn--sm" disabled>Share Card</button>
+        </div>
+        <div class="gallery-actions-row">
+          <button type="button" id="recordReplayBtn" class="btn btn--ghost btn--sm" disabled title="Export short completion replay (WebM)">Export Clip</button>
+          <button type="button" id="resetAllBtn" class="btn btn--danger btn--sm">Reset All</button>
+        </div>
+      </div>
+    </aside>
+  </main>
 </div>
 
 <script type="module" src="./js/main.js"></script>

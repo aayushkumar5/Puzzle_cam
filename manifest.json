@@ -1,0 +1,17 @@
+{
+  "name": "PuzzleCam — Interactive Photobooth Puzzle",
+  "short_name": "PuzzleCam",
+  "description": "Browser-based interactive photobooth puzzle with MediaPipe hand-tracking, interlocking jigsaw pieces, and custom photo strips.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#080809",
+  "theme_color": "#080809",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

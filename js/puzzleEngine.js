@@ -1,53 +1,101 @@
 import { state } from "./state.js";
-import { canvas, ctx, videoEl, statusText, undoBtn } from "./dom.js";
-import { COUNTDOWN_SECONDS, SNAP_DISTANCE_RATIO, DISPLACE_ANIM_MS, UNDO_STACK_LIMIT } from "./constants.js";
+import { canvas, ctx, videoEl, statusText, undoBtn, hintBtn, rotateBtn, saveSolvedBtn } from "./dom.js";
+import {
+  COUNTDOWN_SECONDS,
+  SNAP_DISTANCE_RATIO,
+  DISPLACE_ANIM_MS,
+  UNDO_STACK_LIMIT,
+  DEFAULT_HINTS,
+  MEMORY_PREVIEW_MS,
+  TIMED_LIMIT_SEC,
+  LIMITED_MOVES_MULT,
+  BRAND_COLORS,
+} from "./constants.js";
 import { applyPhotoboothEffect } from "./filters.js";
 import { playShutterSound, playSnapSound, playSolveSound } from "./audio.js";
-import { applyBWInsideBox, updateProgressBadge, isPointInBoard, formatElapsed } from "./renderer.js";
-import { updateCaptureButtonAvailability, updateUndoAvailability } from "./uiState.js";
+import {
+  applyBWInsideBox,
+  updateProgressBadge,
+  isPointInBoard,
+  formatElapsed,
+  triggerCelebration,
+} from "./renderer.js";
+import {
+  updateCaptureButtonAvailability,
+  updateUndoAvailability,
+  updateGameplayButtons,
+} from "./uiState.js";
+import { createEdgeMap, getPieceEdges, renderJigsawPieceCanvas } from "./jigsaw.js";
+import { recordPuzzleSolve } from "./stats.js";
 
-// --- Timer + move counter ------------------------------------------------
 export function resetPuzzleStats() {
   state.puzzleStats.startedAt = performance.now();
   state.puzzleStats.moveCount = 0;
+  state.puzzleStats.maxMoves = state.GRID * state.GRID * LIMITED_MOVES_MULT;
+  state.puzzleStats.hintsLeft = state.gameMode === "classic" ? 9 : DEFAULT_HINTS;
+  state.puzzleStats.hintsUsed = 0;
   state.puzzleStats.elapsedLabel = "0:00";
+  state.puzzleStats.elapsedSec = 0;
 }
 
-// --- Undo history ----------------------------------------------------------
 export function pushUndoSnapshot() {
   if (!state.puzzle.pieces.length) return;
-  const snapshot = state.puzzle.pieces.map((p) => ({ row: p.row, col: p.col, x: p.x, y: p.y, placed: p.placed }));
-  state.undoStack.push(snapshot);
+  const snapshot = state.puzzle.pieces.map((p) => ({
+    x: p.x,
+    y: p.y,
+    placed: p.placed,
+    rotation: p.rotation || 0,
+    curRow: p.curRow,
+    curCol: p.curCol,
+  }));
+  state.undoStack.push({
+    pieces: snapshot,
+    emptyCell: state.puzzle.emptyCell ? { ...state.puzzle.emptyCell } : null,
+  });
   if (state.undoStack.length > UNDO_STACK_LIMIT) state.undoStack.shift();
   updateUndoAvailability();
 }
 
 export function undoLastMove() {
-  if (state.undoStack.length === 0 || state.appState !== "puzzle") return;
-  const snapshot = state.undoStack.pop();
-  snapshot.forEach((entry, i) => {
+  if (state.undoStack.length === 0 || state.appState !== "puzzle" || state.puzzle.failed) return;
+  const entry = state.undoStack.pop();
+  entry.pieces.forEach((snap, i) => {
     const piece = state.puzzle.pieces[i];
     if (!piece) return;
-    piece.x = entry.x;
-    piece.y = entry.y;
-    piece.placed = entry.placed;
+    piece.x = snap.x;
+    piece.y = snap.y;
+    piece.placed = snap.placed;
+    piece.rotation = snap.rotation;
+    piece.curRow = snap.curRow;
+    piece.curCol = snap.curCol;
   });
+  if (entry.emptyCell) {
+    state.puzzle.emptyCell = entry.emptyCell;
+  }
   state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
   updateProgressBadge();
   updateUndoAvailability();
+  updateGameplayButtons();
   statusText.textContent = "move undone";
 }
 
 export function initUndoControls() {
   if (undoBtn) undoBtn.addEventListener("click", undoLastMove);
+  if (hintBtn) hintBtn.addEventListener("click", triggerHint);
+  if (rotateBtn) rotateBtn.addEventListener("click", rotateSelectedPiece);
 }
 
-// --- Puzzle lifecycle --------------------------------------------------
 export function resetPuzzleOnly() {
   state.puzzle.boardBox = null;
   state.puzzle.pieces = [];
   state.puzzle.solved = false;
+  state.puzzle.failed = false;
   state.puzzle.fullPhotoboothCanvas = null;
+  state.puzzle.emptyCell = null;
+  state.puzzle.swapSelected = null;
+  state.puzzle.hintTargetPiece = null;
+  state.puzzle.hintRevealUntil = 0;
+  state.puzzle.confetti = [];
   state.appState = "tracking";
   state.countdown.active = false;
   state.drag.activeHand = null;
@@ -56,12 +104,14 @@ export function resetPuzzleOnly() {
   state.shatter.fragments = [];
   state.shatter.pendingCanvas = null;
   state.fistHoldCounter = 0;
+  state.peaceHoldCounter = 0;
   state.lastSeenFrame.box = null;
   state.lastSeenFrame.at = 0;
   state.undoStack = [];
   updateUndoAvailability();
   updateProgressBadge();
   updateCaptureButtonAvailability();
+  updateGameplayButtons();
 }
 
 export function startCountdown(frameBox) {
@@ -70,6 +120,7 @@ export function startCountdown(frameBox) {
   state.countdown.active = true;
   state.countdown.startedAt = performance.now();
   updateCaptureButtonAvailability();
+  updateGameplayButtons();
 }
 
 export function drawCountdownOverlay(box) {
@@ -84,7 +135,7 @@ export function drawCountdownOverlay(box) {
   applyBWInsideBox(box);
 
   ctx.save();
-  ctx.strokeStyle = "#f5c518";
+  ctx.strokeStyle = BRAND_COLORS.mint;
   ctx.lineWidth = 3;
   ctx.strokeRect(box.x, box.y, box.width, box.height);
 
@@ -92,11 +143,11 @@ export function drawCountdownOverlay(box) {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
 
-  ctx.fillStyle = "rgba(10,10,8,0.45)";
+  ctx.fillStyle = "rgba(8, 8, 9, 0.5)";
   ctx.fillRect(box.x, box.y, box.width, box.height);
 
-  ctx.font = `${Math.max(48, Math.min(box.width, box.height) * 0.4)}px 'IBM Plex Mono', monospace`;
-  ctx.fillStyle = "#f5c518";
+  ctx.font = `700 ${Math.max(54, Math.min(box.width, box.height) * 0.42)}px 'Space Grotesk', sans-serif`;
+  ctx.fillStyle = BRAND_COLORS.yellow;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(String(n), cx, cy);
@@ -137,84 +188,200 @@ export function finishCountdownAndCapture(box) {
     0, 0, cropCanvas.width, cropCanvas.height
   );
 
+  buildPuzzleFromCanvas(cropCanvas, box);
+}
+
+export function startPuzzleFromImage(img) {
+  const maxW = Math.round(canvas.width * 0.72);
+  const maxH = Math.round(canvas.height * 0.78);
+  const imgAspect = img.naturalWidth / img.naturalHeight;
+  let w = maxW;
+  let h = Math.round(w / imgAspect);
+  if (h > maxH) {
+    h = maxH;
+    w = Math.round(h * imgAspect);
+  }
+  w = Math.max(180, w);
+  h = Math.max(180, h);
+
+  const box = {
+    x: Math.round((canvas.width - w) / 2),
+    y: Math.round((canvas.height - h) / 2),
+    width: w,
+    height: h,
+  };
+
+  const cropCanvas = document.createElement("canvas");
+  cropCanvas.width = w;
+  cropCanvas.height = h;
+  cropCanvas.getContext("2d").drawImage(img, 0, 0, w, h);
+
+  playShutterSound();
+  buildPuzzleFromCanvas(cropCanvas, box);
+}
+
+function buildPuzzleFromCanvas(cropCanvas, box) {
+  const cropCtx = cropCanvas.getContext("2d");
   const fullImageData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
   applyPhotoboothEffect(fullImageData);
   cropCtx.putImageData(fullImageData, 0, 0);
 
   state.puzzle.fullPhotoboothCanvas = cropCanvas;
+  state.puzzle.solved = false;
+  state.puzzle.failed = false;
+  state.puzzle.swapSelected = null;
+  state.puzzle.hintTargetPiece = null;
+  state.puzzle.hintRevealUntil = 0;
+  state.puzzle.memoryHideAt = state.gameMode === "memory" ? performance.now() + MEMORY_PREVIEW_MS : 0;
 
   const GRID = state.GRID;
   const tileW = Math.floor(cropCanvas.width / GRID);
   const tileH = Math.floor(cropCanvas.height / GRID);
-  const pieces = [];
+  const isJigsaw = state.gameMode !== "sliding" && state.gameMode !== "swap";
+  const tabSize = isJigsaw ? Math.max(8, Math.round(Math.min(tileW, tileH) * 0.22)) : 0;
+  const edgeMap = isJigsaw ? createEdgeMap(GRID) : null;
 
+  const pieces = [];
   for (let row = 0; row < GRID; row++) {
     for (let col = 0; col < GRID; col++) {
+      if (state.gameMode === "sliding" && row === GRID - 1 && col === GRID - 1) {
+        continue; // leave bottom-right cell empty
+      }
+
       const sx = col * tileW;
       const sy = row * tileH;
       const w = col === GRID - 1 ? cropCanvas.width - sx : tileW;
       const h = row === GRID - 1 ? cropCanvas.height - sy : tileH;
 
-      const pieceCanvas = document.createElement("canvas");
-      pieceCanvas.width = w;
-      pieceCanvas.height = h;
-      pieceCanvas.getContext("2d").drawImage(cropCanvas, sx, sy, w, h, 0, 0, w, h);
+      let pieceCanvas, path = null, pad = 0;
+      if (isJigsaw) {
+        const edges = getPieceEdges(row, col, edgeMap);
+        const rendered = renderJigsawPieceCanvas(cropCanvas, sx, sy, w, h, edges, tabSize);
+        pieceCanvas = rendered.pieceCanvas;
+        path = rendered.path;
+        pad = rendered.pad;
+      } else {
+        pieceCanvas = document.createElement("canvas");
+        pieceCanvas.width = w;
+        pieceCanvas.height = h;
+        pieceCanvas.getContext("2d").drawImage(cropCanvas, sx, sy, w, h, 0, 0, w, h);
+      }
 
       pieces.push({
-        row, col,
+        row,
+        col,
+        curRow: row,
+        curCol: col,
         canvas: pieceCanvas,
-        w, h,
-        x: 0, y: 0,
+        path,
+        pad,
+        w,
+        h,
+        x: 0,
+        y: 0,
+        rotation: state.gameMode === "rotation" ? [0, 90, 180, 270][Math.floor(Math.random() * 4)] : 0,
         placed: false,
         dragging: false,
+        snapBounceUntil: 0,
       });
     }
   }
 
-  const slots = [];
-  for (let row = 0; row < GRID; row++) {
-    for (let col = 0; col < GRID; col++) {
-      slots.push({ x: box.x + col * tileW, y: box.y + row * tileH });
+  if (state.gameMode === "sliding") {
+    state.puzzle.emptyCell = { row: GRID - 1, col: GRID - 1 };
+    const gridSlots = [];
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        if (r === GRID - 1 && c === GRID - 1) continue;
+        gridSlots.push({ row: r, col: c });
+      }
     }
-  }
-  shuffle(slots);
+    shuffle(gridSlots);
+    pieces.forEach((p, i) => {
+      p.curRow = gridSlots[i].row;
+      p.curCol = gridSlots[i].col;
+      p.x = box.x + p.curCol * tileW;
+      p.y = box.y + p.curRow * tileH;
+      p.placed = p.curRow === p.row && p.curCol === p.col;
+    });
+  } else {
+    state.puzzle.emptyCell = null;
+    const slots = [];
+    for (let row = 0; row < GRID; row++) {
+      for (let col = 0; col < GRID; col++) {
+        slots.push({ row, col, x: box.x + col * tileW, y: box.y + row * tileH });
+      }
+    }
+    shuffle(slots);
 
-  pieces.forEach((piece, i) => {
-    piece.x = slots[i].x;
-    piece.y = slots[i].y;
-    if (isNearOwnCell(piece, box, tileW, tileH)) {
-      snapPieceToCell(piece, box, tileW, tileH);
-    }
-  });
+    pieces.forEach((piece, i) => {
+      piece.curRow = slots[i].row;
+      piece.curCol = slots[i].col;
+      piece.x = slots[i].x;
+      piece.y = slots[i].y;
+      if (state.gameMode !== "swap" && isNearOwnCell(piece, box, tileW, tileH)) {
+        snapPieceToCell(piece, box, tileW, tileH);
+      } else if (state.gameMode === "swap") {
+        piece.placed = piece.curRow === piece.row && piece.curCol === piece.col;
+      }
+    });
+  }
 
   state.puzzle.boardBox = box;
   state.puzzle.pieces = pieces;
   state.puzzle.tileW = tileW;
   state.puzzle.tileH = tileH;
+  state.puzzle.tabSize = tabSize;
   state.puzzle.solved = pieces.every((p) => p.placed);
   state.appState = "puzzle";
   state.fistHoldCounter = 0;
+  state.peaceHoldCounter = 0;
   resetPuzzleStats();
   state.undoStack = [];
   updateUndoAvailability();
   updateProgressBadge();
+  updateCaptureButtonAvailability();
+  updateGameplayButtons();
 }
 
-// --- Piece placement logic ------------------------------------------------
 export function isNearOwnCell(piece, box, tileW, tileH) {
+  if ((piece.rotation || 0) % 360 !== 0) return false;
   const correctX = box.x + piece.col * tileW;
   const correctY = box.y + piece.row * tileH;
   const dx = piece.x - correctX;
   const dy = piece.y - correctY;
   const tolerance = Math.min(tileW, tileH) * SNAP_DISTANCE_RATIO;
-  return Math.sqrt(dx * dx + dy * dy) < tolerance;
+  return Math.hypot(dx, dy) < tolerance;
+}
+
+export function checkModeFailure() {
+  if (state.appState !== "puzzle" || state.puzzle.solved || state.puzzle.failed) return false;
+  if (state.gameMode === "timed") {
+    const elapsedSec = Math.floor((performance.now() - state.puzzleStats.startedAt) / 1000);
+    if (elapsedSec >= TIMED_LIMIT_SEC) {
+      state.puzzle.failed = true;
+      updateGameplayButtons();
+      return true;
+    }
+  } else if (state.gameMode === "moves") {
+    if (state.puzzleStats.moveCount >= state.puzzleStats.maxMoves) {
+      state.puzzle.failed = true;
+      updateGameplayButtons();
+      return true;
+    }
+  }
+  return false;
 }
 
 export function reconcilePlacedState(box, tileW, tileH) {
   if (!box || !state.puzzle.pieces.length) return false;
   for (const piece of state.puzzle.pieces) {
     if (piece.displacing || piece.dragging) continue;
-    piece.placed = isNearOwnCell(piece, box, tileW, tileH);
+    if (state.gameMode === "sliding" || state.gameMode === "swap") {
+      piece.placed = piece.curRow === piece.row && piece.curCol === piece.col;
+    } else {
+      piece.placed = isNearOwnCell(piece, box, tileW, tileH);
+    }
   }
   return state.puzzle.pieces.every((p) => p.placed);
 }
@@ -222,7 +389,19 @@ export function reconcilePlacedState(box, tileW, tileH) {
 export function reconcileSolvedWithSound(box, tileW, tileH) {
   const wasSolved = state.puzzle.solved;
   const nowSolved = reconcilePlacedState(box, tileW, tileH);
-  if (nowSolved && !wasSolved) playSolveSound();
+  if (nowSolved && !wasSolved) {
+    playSolveSound();
+    triggerCelebration(box);
+    recordPuzzleSolve({
+      elapsedSec: Math.floor((performance.now() - state.puzzleStats.startedAt) / 1000),
+      moveCount: state.puzzleStats.moveCount,
+      grid: state.GRID,
+      hintsUsed: state.puzzleStats.hintsUsed,
+      isDaily: state.isDailyChallenge,
+    });
+    state.isDailyChallenge = false;
+    updateGameplayButtons();
+  }
   return nowSolved;
 }
 
@@ -230,9 +409,13 @@ export function snapPieceToCell(piece, box, tileW, tileH) {
   displaceCellOccupant(piece, piece.row, piece.col, box, tileW, tileH);
   piece.x = box.x + piece.col * tileW;
   piece.y = box.y + piece.row * tileH;
+  piece.rotation = 0;
   const wasPlaced = piece.placed;
   piece.placed = true;
-  if (!wasPlaced) playSnapSound();
+  if (!wasPlaced) {
+    piece.snapBounceUntil = performance.now() + 220;
+    playSnapSound();
+  }
 }
 
 export function displaceCellOccupant(piece, targetRow, targetCol, box, tileW, tileH) {
@@ -244,16 +427,10 @@ export function displaceCellOccupant(piece, targetRow, targetCol, box, tileW, ti
     if (p === piece || p.displacing) return false;
     const cx = p.x + p.w / 2;
     const cy = p.y + p.h / 2;
-    return (
-      cx >= cellX && cx < cellX + tileW &&
-      cy >= cellY && cy < cellY + tileH
-    );
+    return cx >= cellX && cx < cellX + tileW && cy >= cellY && cy < cellY + tileH;
   });
   if (!occupant) return;
-
-  if (occupant.row === targetRow && occupant.col === targetCol && occupant.placed) {
-    return;
-  }
+  if (occupant.row === targetRow && occupant.col === targetCol && occupant.placed) return;
 
   occupant.placed = false;
 
@@ -273,35 +450,30 @@ export function displaceCellOccupant(piece, targetRow, targetCol, box, tileW, ti
     }
   }
 
-  let targetSlot;
-  if (freeCells.length > 0) {
-    targetSlot = freeCells[Math.floor(Math.random() * freeCells.length)];
-  } else {
-    targetSlot = { row: occupant.row, col: occupant.col };
-  }
+  const targetSlot = freeCells.length > 0
+    ? freeCells[Math.floor(Math.random() * freeCells.length)]
+    : { row: occupant.row, col: occupant.col };
 
-  const jitterX = (Math.random() - 0.5) * tileW * 0.5;
-  const jitterY = (Math.random() - 0.5) * tileH * 0.5;
-  const targetX = box.x + targetSlot.col * tileW + jitterX;
-  const targetY = box.y + targetSlot.row * tileH + jitterY;
-
-  animateDisplacement(occupant, targetX, targetY);
+  const jitterX = (Math.random() - 0.5) * tileW * 0.4;
+  const jitterY = (Math.random() - 0.5) * tileH * 0.4;
+  animateDisplacement(
+    occupant,
+    box.x + targetSlot.col * tileW + jitterX,
+    box.y + targetSlot.row * tileH + jitterY
+  );
 }
 
 function animateDisplacement(piece, targetX, targetY) {
   const startX = piece.x;
   const startY = piece.y;
   const startedAt = performance.now();
-
   piece.displacing = true;
 
   function step() {
     const t = Math.min(1, (performance.now() - startedAt) / DISPLACE_ANIM_MS);
     const eased = 1 - Math.pow(1 - t, 3);
-
     piece.x = startX + (targetX - startX) * eased;
     piece.y = startY + (targetY - startY) * eased;
-
     if (t < 1) {
       requestAnimationFrame(step);
     } else {
@@ -311,7 +483,6 @@ function animateDisplacement(piece, targetX, targetY) {
       clampPieceToBoard(piece);
     }
   }
-
   requestAnimationFrame(step);
 }
 
@@ -331,7 +502,103 @@ function findNearestPiece(px, py) {
   return best;
 }
 
+export function triggerHint() {
+  if (state.appState !== "puzzle" || state.puzzle.solved || state.puzzle.failed) return;
+  if (state.puzzleStats.hintsLeft <= 0) return;
+
+  const unplaced = state.puzzle.pieces.filter((p) => !p.placed);
+  if (unplaced.length === 0) return;
+
+  state.puzzleStats.hintsLeft -= 1;
+  state.puzzleStats.hintsUsed += 1;
+  state.puzzle.hintTargetPiece = unplaced[Math.floor(Math.random() * unplaced.length)];
+  state.puzzle.hintRevealUntil = performance.now() + 1800;
+  statusText.textContent = "hint active — target highlighted";
+  updateGameplayButtons();
+}
+
+export function rotateSelectedPiece() {
+  if (state.appState !== "puzzle" || state.gameMode !== "rotation" || state.puzzle.solved) return;
+  const piece =
+    state.drag.piece ||
+    state.puzzle.pieces.find((p) => p.keyboardSelected) ||
+    state.puzzle.pieces.find((p) => !p.placed);
+  if (!piece) return;
+
+  pushUndoSnapshot();
+  piece.rotation = ((piece.rotation || 0) + 90) % 360;
+  if (isNearOwnCell(piece, state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH)) {
+    snapPieceToCell(piece, state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+  }
+  state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+  state.puzzleStats.moveCount++;
+  updateProgressBadge();
+  updateUndoAvailability();
+}
+
+function handleDiscreteClickModes(point) {
+  const clicked = findNearestPiece(point.x, point.y);
+  if (!clicked) return;
+
+  if (state.gameMode === "sliding" && state.puzzle.emptyCell) {
+    const empty = state.puzzle.emptyCell;
+    const manhattan = Math.abs(clicked.curRow - empty.row) + Math.abs(clicked.curCol - empty.col);
+    if (manhattan === 1) {
+      pushUndoSnapshot();
+      const oldRow = clicked.curRow;
+      const oldCol = clicked.curCol;
+      clicked.curRow = empty.row;
+      clicked.curCol = empty.col;
+      clicked.x = state.puzzle.boardBox.x + clicked.curCol * state.puzzle.tileW;
+      clicked.y = state.puzzle.boardBox.y + clicked.curRow * state.puzzle.tileH;
+      state.puzzle.emptyCell = { row: oldRow, col: oldCol };
+      playSnapSound();
+      state.puzzleStats.moveCount++;
+      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+      checkModeFailure();
+      updateProgressBadge();
+      updateUndoAvailability();
+    }
+    return;
+  }
+
+  if (state.gameMode === "swap") {
+    if (!state.puzzle.swapSelected) {
+      state.puzzle.swapSelected = clicked;
+      statusText.textContent = "select second tile to swap";
+    } else if (state.puzzle.swapSelected === clicked) {
+      state.puzzle.swapSelected = null;
+    } else {
+      pushUndoSnapshot();
+      const a = state.puzzle.swapSelected;
+      const b = clicked;
+      [a.curRow, b.curRow] = [b.curRow, a.curRow];
+      [a.curCol, b.curCol] = [b.curCol, a.curCol];
+      [a.x, b.x] = [b.x, a.x];
+      [a.y, b.y] = [b.y, a.y];
+      state.puzzle.swapSelected = null;
+      playSnapSound();
+      state.puzzleStats.moveCount++;
+      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+      checkModeFailure();
+      updateProgressBadge();
+      updateUndoAvailability();
+    }
+  }
+}
+
 export function handleDragForHand(handLabel, pinching, indexPx) {
+  if (state.puzzle.failed || state.puzzle.solved) return;
+  if (state.gameMode === "sliding" || state.gameMode === "swap") {
+    if (pinching && state.drag.activeHand === null) {
+      state.drag.activeHand = handLabel;
+      handleDiscreteClickModes(indexPx);
+    } else if (!pinching && state.drag.activeHand === handLabel) {
+      state.drag.activeHand = null;
+    }
+    return;
+  }
+
   const drag = state.drag;
   if (pinching) {
     if (drag.activeHand === null) {
@@ -360,20 +627,15 @@ export function handleDragForHand(handLabel, pinching, indexPx) {
         const box = state.puzzle.boardBox;
         const cx = piece.x + piece.w / 2;
         const cy = piece.y + piece.h / 2;
-        const dropCol = Math.min(
-          state.GRID - 1,
-          Math.max(0, Math.floor((cx - box.x) / state.puzzle.tileW))
-        );
-        const dropRow = Math.min(
-          state.GRID - 1,
-          Math.max(0, Math.floor((cy - box.y) / state.puzzle.tileH))
-        );
+        const dropCol = Math.min(state.GRID - 1, Math.max(0, Math.floor((cx - box.x) / state.puzzle.tileW)));
+        const dropRow = Math.min(state.GRID - 1, Math.max(0, Math.floor((cy - box.y) / state.puzzle.tileH)));
         displaceCellOccupant(piece, dropRow, dropCol, box, state.puzzle.tileW, state.puzzle.tileH);
       }
       drag.activeHand = null;
       drag.piece = null;
-      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
       state.puzzleStats.moveCount++;
+      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+      checkModeFailure();
       updateProgressBadge();
       updateUndoAvailability();
     }
@@ -382,11 +644,11 @@ export function handleDragForHand(handLabel, pinching, indexPx) {
 
 export function clampPieceToBoard(piece) {
   const box = state.puzzle.boardBox;
+  if (!box) return;
   piece.x = Math.min(Math.max(piece.x, box.x), box.x + box.width - piece.w);
   piece.y = Math.min(Math.max(piece.y, box.y), box.y + box.height - piece.h);
 }
 
-// --- Pointer (mouse/touch) drag support ------------------------------------
 function canvasPointFromEvent(event) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -402,10 +664,16 @@ function finishPointerDrag(point) {
 
 export function initPointerAndKeyboardControls() {
   canvas.addEventListener("pointerdown", (event) => {
-    if (state.appState !== "puzzle" || state.drag.activeHand !== null) return;
+    if (state.appState !== "puzzle" || state.drag.activeHand !== null || state.puzzle.failed) return;
 
     const point = canvasPointFromEvent(event);
     if (!isPointInBoard(point.x, point.y, state.puzzle.boardBox)) return;
+
+    if (state.gameMode === "sliding" || state.gameMode === "swap") {
+      handleDiscreteClickModes(point);
+      canvas.focus({ preventScroll: true });
+      return;
+    }
 
     canvas.setPointerCapture(event.pointerId);
     handleDragForHand("pointer", true, point);
@@ -437,7 +705,19 @@ export function initPointerAndKeyboardControls() {
   });
 
   canvas.addEventListener("keydown", (event) => {
-    if (state.appState !== "puzzle" || state.drag.activeHand !== null) return;
+    if (state.appState !== "puzzle" || state.drag.activeHand !== null || state.puzzle.failed) return;
+
+    if (event.key === "r" || event.key === "R") {
+      event.preventDefault();
+      rotateSelectedPiece();
+      return;
+    }
+
+    if (event.key === "h" || event.key === "H") {
+      event.preventDefault();
+      triggerHint();
+      return;
+    }
 
     const pieceNumber = Number(event.key);
     if (pieceNumber >= 1 && pieceNumber <= state.puzzle.pieces.length) {
@@ -466,8 +746,9 @@ export function initPointerAndKeyboardControls() {
       piece.x += movement.x;
       piece.y += movement.y;
       clampPieceToBoard(piece);
-      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
       state.puzzleStats.moveCount++;
+      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+      checkModeFailure();
       updateProgressBadge();
       updateUndoAvailability();
       return;
@@ -477,8 +758,9 @@ export function initPointerAndKeyboardControls() {
       event.preventDefault();
       pushUndoSnapshot();
       snapPieceToCell(piece, state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
-      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
       state.puzzleStats.moveCount++;
+      state.puzzle.solved = reconcileSolvedWithSound(state.puzzle.boardBox, state.puzzle.tileW, state.puzzle.tileH);
+      checkModeFailure();
       updateProgressBadge();
       updateUndoAvailability();
     }
