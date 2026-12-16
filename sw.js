@@ -11,6 +11,8 @@ const STATIC_ASSETS = [
   "./js/controls.js",
   "./js/dom.js",
   "./js/filters.js",
+  "./js/filterEffects.js",
+  "./js/filterUtils.js",
   "./js/gallery.js",
   "./js/handTracking.js",
   "./js/jigsaw.js",

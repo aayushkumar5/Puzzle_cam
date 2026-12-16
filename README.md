@@ -36,7 +36,13 @@
   - `Sliding Puzzle` — Classic N²−1 sliding tile board
   - `Swap Tiles` — Click/pinch two tiles to swap positions
 - **Upload Your Own Photo**: Supports JPEG, PNG, and WebP (works even without a webcam).
-- **4 Photobooth Filters**: `B&W`, `Sepia`, `Vintage`, `Color`.
+- **20 Photobooth Filters & Unified Pipeline** (`renderPhotoFilter` with deterministic seeded PRNG and Canvas thumbnail previews):
+  - **Classic**: `Original`, `B&W`, `Sepia`, `Color Pop`, `Noir Cinema`
+  - **Retro**: `Disposable`, `VHS 90s`, `Y2K Flash`, `Polaroid`, `70s Retro`
+  - **Artistic**: `Dreamy Glow`, `Comic Book`, `Manga`, `Prism Dream`
+  - **Fun**: `8-Bit Pixel`, `Thermal`, `Kaleidoscope`, `Fish-Eye`
+  - **Futuristic**: `RGB Glitch`, `Cyberpunk`
+  - **Surprise Me**: One-click random creative filter roulette.
 - **Daily Challenge & Local Stats**: Deterministic daily puzzle configuration, streak tracking, and 5 local achievements.
 - **Full Fallback Controls**: Mouse/touch dragging, keyboard (`1–9` select, `Arrows` move, `R` rotate, `H` hint, `Enter`/`Space` snap), and on-screen buttons.
 
@@ -68,7 +74,9 @@ Puzzle_cam/
     ├── renderer.js     # Canvas stage rendering, hand skeletons, celebration & confetti
     ├── shatterEngine.js# Shatter particle animation and save-to-strip trigger
     ├── gallery.js      # IndexedDB persistence, styled PNG strips, share card, WebM export
-    ├── filters.js      # B&W, Sepia, Vintage, and Color image filters
+    ├── filters.js      # Unified renderPhotoFilter pipeline, 20-filter registry & browser UI
+    ├── filterEffects.js# 20 Canvas/pixel filter implementations
+    ├── filterUtils.js  # Seeded PRNG, scratch canvas pool, sample thumbnail generator
     ├── controls.js     # Segmented pills, photo upload, daily challenge, calibration
     ├── stats.js        # Local player stats, daily challenge config, achievements
     ├── audio.js        # Web Audio API synthesized shutter, snap, solve, and save SFX

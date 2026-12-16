@@ -1,7 +1,8 @@
 import { state } from "./state.js";
 import { canvas, ctx, videoEl, progressBadge, progressText, modeBadge, modeBadgeText } from "./dom.js";
 import { HAND_CONNECTIONS, BRAND_COLORS, LM, TIMED_LIMIT_SEC } from "./constants.js";
-import { applyPhotoboothEffect } from "./filters.js";
+import { renderPhotoFilter } from "./filters.js";
+import { getScratchCanvas } from "./filterUtils.js";
 import { toPixel, mirrorLandmarkX, isPinching } from "./handTracking.js";
 
 export function formatElapsed(ms) {
@@ -49,9 +50,11 @@ export function applyBWInsideBox(box) {
   const h = Math.min(canvas.height - y, Math.round(box.height));
   if (w <= 0 || h <= 0) return;
 
-  const region = ctx.getImageData(x, y, w, h);
-  applyPhotoboothEffect(region);
-  ctx.putImageData(region, x, y);
+  const src = getScratchCanvas("live_src", w, h);
+  const dst = getScratchCanvas("live_dst", w, h);
+  src.ctx.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+  renderPhotoFilter(src.canvas, dst.canvas, state.currentFilter, { preview: true, seed: 42 });
+  ctx.drawImage(dst.canvas, x, y);
 }
 
 export function drawLiveFrameOverlay(box) {

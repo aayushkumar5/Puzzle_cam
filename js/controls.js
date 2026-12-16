@@ -42,6 +42,7 @@ import { startCountdown, resetPuzzleOnly, startPuzzleFromImage } from "./puzzleE
 import { handleFistReset } from "./shatterEngine.js";
 import { isStripFull, updateCaptureButtonAvailability, updateGameplayButtons } from "./uiState.js";
 import { getDailyConfig, isDailyCompletedToday, renderStatsModal } from "./stats.js";
+import { syncFilterUI } from "./filters.js";
 
 function triggerManualCapture() {
   if (state.appState !== "tracking" || isStripFull() || !state.cameraReady) return;
@@ -60,13 +61,6 @@ function triggerManualCapture() {
   }
   startCountdown(box);
 }
-
-const FILTER_LABELS = {
-  bw: "B&W",
-  sepia: "Sepia",
-  vintage: "Vintage",
-  color: "Color",
-};
 
 const MODE_LABELS = {
   classic: "Classic",
@@ -167,9 +161,16 @@ function initDifficultyControl() {
 }
 
 function initFilterPicker() {
-  wirePickerPopover(filterTriggerBtn, filterMenu, filterValueLabel, filterSelect, FILTER_LABELS, (val) => {
-    state.currentFilter = val;
-    syncPickerUI(filterMenu, filterValueLabel, val, FILTER_LABELS);
+  if (!filterTriggerBtn || !filterMenu) return;
+  allPickers.push({ trigger: filterTriggerBtn, menu: filterMenu });
+  filterTriggerBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = !filterMenu.classList.contains("hidden");
+    closeAllPickers();
+    if (!isOpen) {
+      filterMenu.classList.remove("hidden");
+      filterTriggerBtn.setAttribute("aria-expanded", "true");
+    }
   });
 }
 
@@ -254,7 +255,7 @@ function initDailyAndStats() {
       if (difficultySelect) difficultySelect.value = String(cfg.grid);
       syncPickerUI(gridMenu, gridValueLabel, cfg.grid, null);
       if (filterSelect) filterSelect.value = cfg.filter;
-      syncPickerUI(filterMenu, filterValueLabel, cfg.filter, FILTER_LABELS);
+      syncFilterUI(cfg.filter);
       if (gameModeSelect) gameModeSelect.value = cfg.mode;
       syncPickerUI(modeMenu, modeValueLabel, cfg.mode, MODE_LABELS);
       dailyBtn.classList.add("active");

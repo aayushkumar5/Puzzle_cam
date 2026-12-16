@@ -11,7 +11,7 @@ import {
   LIMITED_MOVES_MULT,
   BRAND_COLORS,
 } from "./constants.js";
-import { applyPhotoboothEffect } from "./filters.js";
+import { renderPhotoFilter } from "./filters.js";
 import { playShutterSound, playSnapSound, playSolveSound } from "./audio.js";
 import {
   applyBWInsideBox,
@@ -220,11 +220,11 @@ export function startPuzzleFromImage(img) {
   buildPuzzleFromCanvas(cropCanvas, box);
 }
 
-function buildPuzzleFromCanvas(cropCanvas, box) {
-  const cropCtx = cropCanvas.getContext("2d");
-  const fullImageData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
-  applyPhotoboothEffect(fullImageData);
-  cropCtx.putImageData(fullImageData, 0, 0);
+function buildPuzzleFromCanvas(sourceCanvas, box) {
+  const cropCanvas = document.createElement("canvas");
+  cropCanvas.width = sourceCanvas.width;
+  cropCanvas.height = sourceCanvas.height;
+  renderPhotoFilter(sourceCanvas, cropCanvas, state.currentFilter, { preview: false, seed: 42 });
 
   state.puzzle.fullPhotoboothCanvas = cropCanvas;
   state.puzzle.solved = false;
