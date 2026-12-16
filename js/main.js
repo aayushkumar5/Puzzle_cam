@@ -259,6 +259,22 @@ function processResults(result, nowMs) {
 
 let lastVideoTime = -1;
 let lastResult = { landmarks: [] };
+let usingRVFC = false;
+
+function scheduleVideoInference() {
+  if (!("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return;
+  usingRVFC = true;
+  const onVideoFrame = (nowMs) => {
+    if (!document.hidden && state.cameraReady && videoEl.readyState >= 2 && state.handLandmarker) {
+      if (videoEl.currentTime !== lastVideoTime) {
+        lastVideoTime = videoEl.currentTime;
+        lastResult = state.handLandmarker.detectForVideo(videoEl, nowMs);
+      }
+    }
+    videoEl.requestVideoFrameCallback(onVideoFrame);
+  };
+  videoEl.requestVideoFrameCallback(onVideoFrame);
+}
 
 function renderLoop() {
   if (!document.hidden) {
@@ -266,7 +282,7 @@ function renderLoop() {
     drawVideoFrame();
 
     if (state.cameraReady && videoEl.readyState >= 2 && state.handLandmarker) {
-      if (videoEl.currentTime !== lastVideoTime) {
+      if (!usingRVFC && videoEl.currentTime !== lastVideoTime) {
         lastVideoTime = videoEl.currentTime;
         lastResult = state.handLandmarker.detectForVideo(videoEl, nowMs);
       }
@@ -340,6 +356,7 @@ async function boot() {
     clearTimeout(watchdog);
     loadingOverlay.classList.add("hidden");
     statusText.textContent = "ready";
+    scheduleVideoInference();
     requestAnimationFrame(renderLoop);
     updateCaptureButtonAvailability();
     updateGameplayButtons();

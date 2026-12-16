@@ -288,18 +288,35 @@ function buildPuzzleFromCanvas(cropCanvas, box) {
   }
 
   if (state.gameMode === "sliding") {
-    state.puzzle.emptyCell = { row: GRID - 1, col: GRID - 1 };
-    const gridSlots = [];
-    for (let r = 0; r < GRID; r++) {
-      for (let c = 0; c < GRID; c++) {
-        if (r === GRID - 1 && c === GRID - 1) continue;
-        gridSlots.push({ row: r, col: c });
+    // Perform random legal slides from solved state to guarantee 100% solvability
+    let empty = { row: GRID - 1, col: GRID - 1 };
+    let prev = null;
+    const steps = GRID * GRID * 15;
+    for (let s = 0; s < steps; s++) {
+      const neighbors = [
+        { row: empty.row - 1, col: empty.col },
+        { row: empty.row + 1, col: empty.col },
+        { row: empty.row, col: empty.col - 1 },
+        { row: empty.row, col: empty.col + 1 },
+      ].filter(
+        (n) =>
+          n.row >= 0 &&
+          n.row < GRID &&
+          n.col >= 0 &&
+          n.col < GRID &&
+          (!prev || n.row !== prev.row || n.col !== prev.col)
+      );
+      const next = neighbors[Math.floor(Math.random() * neighbors.length)];
+      const mover = pieces.find((p) => p.curRow === next.row && p.curCol === next.col);
+      if (mover) {
+        mover.curRow = empty.row;
+        mover.curCol = empty.col;
       }
+      prev = empty;
+      empty = next;
     }
-    shuffle(gridSlots);
-    pieces.forEach((p, i) => {
-      p.curRow = gridSlots[i].row;
-      p.curCol = gridSlots[i].col;
+    state.puzzle.emptyCell = empty;
+    pieces.forEach((p) => {
       p.x = box.x + p.curCol * tileW;
       p.y = box.y + p.curRow * tileH;
       p.placed = p.curRow === p.row && p.curCol === p.col;
@@ -706,6 +723,12 @@ export function initPointerAndKeyboardControls() {
 
   canvas.addEventListener("keydown", (event) => {
     if (state.appState !== "puzzle" || state.drag.activeHand !== null || state.puzzle.failed) return;
+
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      undoLastMove();
+      return;
+    }
 
     if (event.key === "r" || event.key === "R") {
       event.preventDefault();

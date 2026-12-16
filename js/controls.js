@@ -319,6 +319,13 @@ function dismissOnboarding() {
 
 export function initFallbackAndMiscControls() {
   if (captureBtn) captureBtn.addEventListener("click", triggerManualCapture);
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space" || state.appState !== "tracking") return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
+    e.preventDefault();
+    triggerManualCapture();
+  });
   if (saveSolvedBtn) saveSolvedBtn.addEventListener("click", handleFistReset);
   initDifficultyControl();
   initFilterPicker();
