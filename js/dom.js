@@ -29,7 +29,14 @@ export const resetAllBtn = document.getElementById("resetAllBtn");
 export const stripCompleteMsg = document.getElementById("stripCompleteMsg");
 export const soundToggleBtn = document.getElementById("soundToggleBtn");
 export const stripLengthSelect = document.getElementById("stripLengthSelect");
+export const lengthTriggerBtn = document.getElementById("lengthTriggerBtn");
+export const lengthMenu = document.getElementById("lengthMenu");
+export const lengthValueLabel = document.getElementById("lengthValueLabel");
+
 export const stripFrameSelect = document.getElementById("stripFrameSelect");
+export const frameTriggerBtn = document.getElementById("frameTriggerBtn");
+export const frameMenu = document.getElementById("frameMenu");
+export const frameValueLabel = document.getElementById("frameValueLabel");
 export const stripCaptionInput = document.getElementById("stripCaptionInput");
 
 export const filterSelect = document.getElementById("filterSelect");

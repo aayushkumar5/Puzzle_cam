@@ -1,12 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="16" fill="#080809"/>
-  <rect x="6" y="6" width="52" height="52" rx="12" fill="#1D1D21" stroke="#303036" stroke-width="1.5"/>
-  <!-- Top-left: Blue geometric puzzle shape -->
-  <path d="M14 16 C14 14.3 15.3 13 17 13 L21 13 C21.8 15.2 24.2 15.2 25 13 L27 13 C28.7 13 30 14.3 30 16 L30 27 C30 28.7 28.7 30 27 30 L17 30 C15.3 30 14 28.7 14 27 Z" fill="#6485FF"/>
-  <!-- Top-right: Yellow hexagon -->
-  <polygon points="42,12 50,16.5 50,25.5 42,30 34,25.5 34,16.5" fill="#FFDA4D"/>
-  <!-- Bottom-left: Mint rounded tile with notch -->
-  <rect x="14" y="34" width="16" height="16" rx="4.5" fill="#69DDC5"/>
-  <!-- Bottom-right: Coral arch/dome -->
-  <path d="M34 50 L34 42 C34 37.6 37.6 34 42 34 C46.4 34 50 37.6 50 42 L50 50 Z" fill="#FF5964"/>
+  <!-- Rounded square camera body -->
+  <rect x="4" y="8" width="56" height="52" rx="15" fill="#1D1D21" stroke="#303036" stroke-width="2"/>
+  <!-- Top camera shutter/viewfinder bump -->
+  <rect x="21" y="3" width="22" height="8" rx="4" fill="#303036"/>
+  <circle cx="48" cy="14" r="2.5" fill="#FFDA4D"/>
+
+  <!-- 4 interlocking puzzle pieces forming the square camera face -->
+  <!-- Top-left: Blue piece with right tab -->
+  <path d="M10 17 C10 13.7 12.7 11 16 11 L31 11 L31 18.5 C34.2 18.5 34.2 24.5 31 24.5 L31 32 L24.5 32 C24.5 28.8 18.5 28.8 18.5 32 L10 32 Z" fill="#6485FF"/>
+  <!-- Top-right: Yellow piece with left blank & bottom tab -->
+  <path d="M33 11 L48 11 C51.3 11 54 13.7 54 17 L54 32 L46.5 32 C46.5 35.2 40.5 35.2 40.5 32 L33 32 L33 24.5 C36.2 24.5 36.2 18.5 33 18.5 Z" fill="#FFDA4D"/>
+  <!-- Bottom-left: Mint piece with top tab & right blank -->
+  <path d="M10 34 L18.5 34 C18.5 30.8 24.5 30.8 24.5 34 L31 34 L31 41.5 C27.8 41.5 27.8 47.5 31 47.5 L31 55 L16 55 C12.7 55 10 52.3 10 49 Z" fill="#69DDC5"/>
+  <!-- Bottom-right: Coral piece with top blank & left tab -->
+  <path d="M33 34 L40.5 34 C40.5 37.2 46.5 37.2 46.5 34 L54 34 L54 49 C54 52.3 51.3 55 48 55 L33 55 L33 47.5 C29.8 47.5 29.8 41.5 33 41.5 Z" fill="#FF5964"/>
+
+  <!-- Center camera lens ring -->
+  <circle cx="32" cy="33" r="10.5" fill="#080809" stroke="#F5F5F5" stroke-width="2.5"/>
+  <circle cx="32" cy="33" r="4.5" fill="#1D1D21"/>
+  <circle cx="34.2" cy="30.8" r="1.5" fill="#F5F5F5"/>
 </svg>

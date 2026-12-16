@@ -14,6 +14,14 @@ import {
   modeTriggerBtn,
   modeMenu,
   modeValueLabel,
+  stripLengthSelect,
+  lengthTriggerBtn,
+  lengthMenu,
+  lengthValueLabel,
+  stripFrameSelect,
+  frameTriggerBtn,
+  frameMenu,
+  frameValueLabel,
   photoUploadInput,
   saveSolvedBtn,
   onboardingOverlay,
@@ -68,6 +76,21 @@ const MODE_LABELS = {
   rotation: "Rotation",
   sliding: "Sliding",
   swap: "Swap",
+};
+
+const LENGTH_LABELS = {
+  1: "1 photo",
+  3: "3 photos",
+  4: "4 photos",
+  6: "6 photos",
+};
+
+const FRAME_LABELS = {
+  "minimal-black": "Minimal Black",
+  "classic-film": "Classic Film",
+  polaroid: "Polaroid",
+  colorful: "Colorful",
+  retro: "Retro Cream",
 };
 
 const allPickers = [];
@@ -148,6 +171,22 @@ function initFilterPicker() {
     state.currentFilter = val;
     syncPickerUI(filterMenu, filterValueLabel, val, FILTER_LABELS);
   });
+}
+
+function initGalleryPickers() {
+  wirePickerPopover(lengthTriggerBtn, lengthMenu, lengthValueLabel, stripLengthSelect, LENGTH_LABELS);
+  if (stripLengthSelect) {
+    stripLengthSelect.addEventListener("change", () => {
+      syncPickerUI(lengthMenu, lengthValueLabel, stripLengthSelect.value, LENGTH_LABELS);
+    });
+  }
+
+  wirePickerPopover(frameTriggerBtn, frameMenu, frameValueLabel, stripFrameSelect, FRAME_LABELS);
+  if (stripFrameSelect) {
+    stripFrameSelect.addEventListener("change", () => {
+      syncPickerUI(frameMenu, frameValueLabel, stripFrameSelect.value, FRAME_LABELS);
+    });
+  }
 }
 
 function initGameModeControl() {
@@ -284,6 +323,7 @@ export function initFallbackAndMiscControls() {
   initDifficultyControl();
   initFilterPicker();
   initGameModeControl();
+  initGalleryPickers();
   initPhotoUpload();
   initDailyAndStats();
 
