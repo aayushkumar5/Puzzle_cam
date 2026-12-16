@@ -3,10 +3,17 @@ import {
   canvas,
   captureBtn,
   difficultySelect,
-  difficultyPills,
+  gridTriggerBtn,
+  gridMenu,
+  gridValueLabel,
   filterSelect,
-  filterPills,
+  filterTriggerBtn,
+  filterMenu,
+  filterValueLabel,
   gameModeSelect,
+  modeTriggerBtn,
+  modeMenu,
+  modeValueLabel,
   photoUploadInput,
   saveSolvedBtn,
   onboardingOverlay,
@@ -46,64 +53,112 @@ function triggerManualCapture() {
   startCountdown(box);
 }
 
-function wireSegmentedPills(container, selectEl, onChange) {
-  if (!container) return;
-  const buttons = Array.from(container.querySelectorAll(".seg-btn"));
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const val = btn.dataset.value;
+const FILTER_LABELS = {
+  bw: "B&W",
+  sepia: "Sepia",
+  vintage: "Vintage",
+  color: "Color",
+};
+
+const MODE_LABELS = {
+  classic: "Classic",
+  timed: "Timed",
+  moves: "Moves",
+  memory: "Memory",
+  rotation: "Rotation",
+  sliding: "Sliding",
+  swap: "Swap",
+};
+
+const allPickers = [];
+
+function closeAllPickers(exceptMenu = null) {
+  for (const { trigger, menu } of allPickers) {
+    if (menu === exceptMenu) continue;
+    menu.classList.add("hidden");
+    trigger.setAttribute("aria-expanded", "false");
+  }
+}
+
+function syncPickerUI(menu, valueLabelEl, value, labelMap) {
+  if (!menu) return;
+  menu.querySelectorAll(".picker-option").forEach((opt) => {
+    const active = opt.dataset.value === String(value);
+    opt.classList.toggle("active", active);
+    opt.setAttribute("aria-selected", String(active));
+  });
+  if (valueLabelEl) {
+    valueLabelEl.textContent = labelMap ? (labelMap[value] || value) : `${value}×${value}`;
+  }
+}
+
+function wirePickerPopover(trigger, menu, valueLabelEl, selectEl, labelMap, onPick) {
+  if (!trigger || !menu) return;
+  allPickers.push({ trigger, menu });
+
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = !menu.classList.contains("hidden");
+    closeAllPickers();
+    if (!isOpen) {
+      menu.classList.remove("hidden");
+      trigger.setAttribute("aria-expanded", "true");
+    }
+  });
+
+  menu.querySelectorAll(".picker-option").forEach((opt) => {
+    opt.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const val = opt.dataset.value;
+      closeAllPickers();
       if (selectEl) {
         selectEl.value = val;
         selectEl.dispatchEvent(new Event("change"));
       }
-      if (onChange) onChange(val, buttons, btn);
+      if (onPick) onPick(val);
     });
   });
 }
 
-function syncSegmentedActive(container, value) {
-  if (!container) return;
-  container.querySelectorAll(".seg-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.value === String(value));
-  });
-}
+document.addEventListener("click", () => closeAllPickers());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeAllPickers();
+});
 
 function initDifficultyControl() {
-  if (difficultyPills) {
-    wireSegmentedPills(difficultyPills, difficultySelect);
-  }
+  wirePickerPopover(gridTriggerBtn, gridMenu, gridValueLabel, difficultySelect, null);
   if (!difficultySelect) return;
   difficultySelect.addEventListener("change", () => {
     const newGrid = Number(difficultySelect.value);
     if (state.appState === "puzzle" || state.appState === "countdown" || state.appState === "shattering") {
       if (!window.confirm("Changing grid size will discard the puzzle in progress. Continue?")) {
         difficultySelect.value = String(state.GRID);
-        syncSegmentedActive(difficultyPills, state.GRID);
+        syncPickerUI(gridMenu, gridValueLabel, state.GRID, null);
         return;
       }
       resetPuzzleOnly();
     }
     state.GRID = newGrid;
-    syncSegmentedActive(difficultyPills, newGrid);
+    syncPickerUI(gridMenu, gridValueLabel, newGrid, null);
   });
 }
 
-function initFilterPills() {
-  if (filterPills) {
-    wireSegmentedPills(filterPills, filterSelect, (val) => {
-      state.currentFilter = val;
-      syncSegmentedActive(filterPills, val);
-    });
-  }
+function initFilterPicker() {
+  wirePickerPopover(filterTriggerBtn, filterMenu, filterValueLabel, filterSelect, FILTER_LABELS, (val) => {
+    state.currentFilter = val;
+    syncPickerUI(filterMenu, filterValueLabel, val, FILTER_LABELS);
+  });
 }
 
 function initGameModeControl() {
+  wirePickerPopover(modeTriggerBtn, modeMenu, modeValueLabel, gameModeSelect, MODE_LABELS);
   if (!gameModeSelect) return;
   gameModeSelect.addEventListener("change", () => {
     const newMode = gameModeSelect.value;
     if (state.appState === "puzzle" || state.appState === "countdown" || state.appState === "shattering") {
       if (!window.confirm("Changing mode will discard the puzzle in progress. Continue?")) {
         gameModeSelect.value = state.gameMode;
+        syncPickerUI(modeMenu, modeValueLabel, state.gameMode, MODE_LABELS);
         return;
       }
       resetPuzzleOnly();
@@ -111,6 +166,7 @@ function initGameModeControl() {
     state.gameMode = newMode;
     state.isDailyChallenge = false;
     if (dailyBtn) dailyBtn.classList.remove("active");
+    syncPickerUI(modeMenu, modeValueLabel, newMode, MODE_LABELS);
     updateGameplayButtons();
   });
 }
@@ -157,10 +213,11 @@ function initDailyAndStats() {
       state.isDailyChallenge = true;
 
       if (difficultySelect) difficultySelect.value = String(cfg.grid);
-      syncSegmentedActive(difficultyPills, cfg.grid);
+      syncPickerUI(gridMenu, gridValueLabel, cfg.grid, null);
       if (filterSelect) filterSelect.value = cfg.filter;
-      syncSegmentedActive(filterPills, cfg.filter);
+      syncPickerUI(filterMenu, filterValueLabel, cfg.filter, FILTER_LABELS);
       if (gameModeSelect) gameModeSelect.value = cfg.mode;
+      syncPickerUI(modeMenu, modeValueLabel, cfg.mode, MODE_LABELS);
       dailyBtn.classList.add("active");
 
       const done = isDailyCompletedToday();
@@ -225,7 +282,7 @@ export function initFallbackAndMiscControls() {
   if (captureBtn) captureBtn.addEventListener("click", triggerManualCapture);
   if (saveSolvedBtn) saveSolvedBtn.addEventListener("click", handleFistReset);
   initDifficultyControl();
-  initFilterPills();
+  initFilterPicker();
   initGameModeControl();
   initPhotoUpload();
   initDailyAndStats();

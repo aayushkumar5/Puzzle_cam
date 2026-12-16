@@ -54,7 +54,6 @@ export function initAudioControls() {
   soundToggleBtn.addEventListener("click", () => {
     state.sfx.enabled = !state.sfx.enabled;
     soundToggleBtn.setAttribute("aria-pressed", String(state.sfx.enabled));
-    soundToggleBtn.textContent = state.sfx.enabled ? "🔊" : "🔇";
     soundToggleBtn.title = state.sfx.enabled ? "mute sounds" : "enable sounds";
     if (state.sfx.enabled) getAudioCtx();
   });

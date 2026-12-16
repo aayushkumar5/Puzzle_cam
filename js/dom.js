@@ -33,10 +33,19 @@ export const stripFrameSelect = document.getElementById("stripFrameSelect");
 export const stripCaptionInput = document.getElementById("stripCaptionInput");
 
 export const filterSelect = document.getElementById("filterSelect");
-export const filterPills = document.getElementById("filterPills");
+export const filterTriggerBtn = document.getElementById("filterTriggerBtn");
+export const filterMenu = document.getElementById("filterMenu");
+export const filterValueLabel = document.getElementById("filterValueLabel");
+
 export const difficultySelect = document.getElementById("difficultySelect");
-export const difficultyPills = document.getElementById("difficultyPills");
+export const gridTriggerBtn = document.getElementById("gridTriggerBtn");
+export const gridMenu = document.getElementById("gridMenu");
+export const gridValueLabel = document.getElementById("gridValueLabel");
+
 export const gameModeSelect = document.getElementById("gameModeSelect");
+export const modeTriggerBtn = document.getElementById("modeTriggerBtn");
+export const modeMenu = document.getElementById("modeMenu");
+export const modeValueLabel = document.getElementById("modeValueLabel");
 
 export const captureBtn = document.getElementById("captureBtn");
 export const photoUploadInput = document.getElementById("photoUploadInput");
